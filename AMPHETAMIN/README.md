@@ -130,7 +130,7 @@ This repository currently has no automated AMPHETAMIN production deployment work
 
 The manual workflow is `.github/workflows/amphetamin-release.yml`. It has no push, pull-request, schedule, or tag trigger. It runs its preflight only when dispatched from `main`, requires a full source commit SHA reachable from `origin/main`, and requires the explicit input `confirm_production_deploy=yes` (default `no`).
 
-The deployment job targets GitHub Environment `production`, runs the complete AMPHETAMIN Node test suite against the exact source commit, and deploys a newly uploaded Worker version with:
+The preflight job checks out the exact source commit and runs the complete AMPHETAMIN Node test suite before the deployment job enters GitHub Environment `production`. After environment approval, the deployment job re-checks out that same commit and deploys a newly uploaded Worker version with:
 
 ```sh
 npx --yes wrangler@4.169.0 deploy --tag "amphetamin-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
