@@ -208,3 +208,47 @@ test("skips deployment event emission when version metadata is unavailable", asy
   assert.equal(response.status, 200);
   assert.equal(called, false);
 });
+
+
+test("emits a new deployment event when Cloudflare reports a different Worker version", async () => {
+  const calls = [];
+  const pending = [];
+  const env = baseEnv({
+    CF_VERSION_METADATA: { id: "version-change-test-20261128" },
+    GROUP: { fetch: async request => {
+      calls.push(request);
+      return Response.json({ ok: true });
+    }}
+  });
+  const ctx = { ...access, waitUntil(promise) { pending.push(promise); } };
+  await handleRequest(new Request("https://amphetamin.example/health"), env, ctx);
+  env.CF_VERSION_METADATA = { id: "version-change-test-20261129" };
+  await handleRequest(new Request("https://amphetamin.example/health"), env, ctx);
+  await Promise.all(pending);
+  assert.equal(calls.length, 2);
+  const first = await calls[0].json();
+  const second = await calls[1].json();
+  assert.notEqual(first.event_id, second.event_id);
+});
+
+test("retries a failed deployment event on the next authenticated request", async () => {
+  const calls = [];
+  const pending = [];
+  const env = baseEnv({
+    CF_VERSION_METADATA: { id: "version-retry-test-20261128" },
+    GROUP: { fetch: async request => {
+      calls.push(request);
+      if (calls.length === 1) {
+        return Response.json({ error: { code: "DATABASE_UNAVAILABLE" } }, { status: 503 });
+      }
+      return Response.json({ ok: true });
+    }}
+  });
+  const ctx = { ...access, waitUntil(promise) { pending.push(promise); } };
+  await handleRequest(new Request("https://amphetamin.example/health"), env, ctx);
+  await Promise.all(pending.splice(0));
+  await handleRequest(new Request("https://amphetamin.example/health"), env, ctx);
+  await Promise.all(pending);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].url, calls[1].url);
+});
