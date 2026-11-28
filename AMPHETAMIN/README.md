@@ -98,3 +98,29 @@ The event is sent with `ctx.waitUntil()`, does not block the MCP response, and i
 **Timing boundary:** Cloudflare version metadata is observed on the first authenticated request after a version is deployed, not at the exact deploy instant. A version that receives no authenticated traffic produces no event until traffic arrives. Re-deploying/rolling back to an already-seen version ID is treated as the same version event. A future release pipeline can supply a distinct trusted deployment-run identifier if each rollout attempt, including rollback to an old version, must count separately.
 
 This is source-only until the reviewed PLUGINS change and GROUP PR #26 are accepted and deployed. No production Worker or D1 changes were made.
+
+
+## Release-run identity for deployment activation events
+
+The deployment producer uses Cloudflare Worker version metadata as a trusted release identity:
+
+- `CF_VERSION_METADATA.id` identifies the uploaded Worker version.
+- `CF_VERSION_METADATA.tag` carries the unique release-run ID supplied by the deployment command.
+- When a tag is present, GROUP receives `event_id=deployment:<release-run-id>:<version-id>`.
+- When the tag is empty (legacy/manual version), the producer falls back to `deployment:<version-id>`.
+- A malformed non-empty tag is rejected locally and does not silently fall back to the version ID.
+- GROUP's durable event ledger remains the authority for idempotency. Repeated requests for the same tag/version pair replay; a different release-run tag creates a distinct event even if a test/runtime replay presents the same version ID.
+
+### Required release command contract
+
+For every upload that is intended to count as a separate release run, the trusted pipeline must set a unique tag containing both GitHub Actions `run_id` and `run_attempt`, for example:
+
+```sh
+npx wrangler deploy --tag "amphetamin-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+```
+
+The tag is intentionally not accepted from MCP request arguments, HTTP headers, or user input. It must be attached at upload/deploy time by the trusted release runner. The GitHub run attempt suffix distinguishes an explicit workflow rerun from the first attempt.
+
+**Rollback policy:** a rollback that must create a new activation pulse must re-upload the restored source/configuration as a new Worker version with a fresh release-run tag. Deploying an existing historical version ID/tag directly preserves its original metadata and is therefore idempotently treated as that original release run. This avoids fabricating a new release identity inside the running Worker.
+
+This repository currently has no automated AMPHETAMIN production deployment workflow. The command above documents the required contract only; it has not been run. No Cloudflare credentials, production settings, or deployment workflow were changed.
