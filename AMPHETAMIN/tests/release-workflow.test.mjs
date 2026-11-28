@@ -17,6 +17,8 @@ test("release workflow gates production behind protected environment and mainlin
   assert.match(workflow, /environment:\s*production/);
   assert.match(workflow, /github\.ref == ['"]refs\/heads\/main['"]/);
   assert.match(workflow, /permissions:\n  contents: read/);
+  assert.match(workflow, /uses: actions\\/checkout@[0-9a-f]{40}/);
+  assert.match(workflow, /uses: actions\\/setup-node@[0-9a-f]{40}/);
 });
 
 test("release and rollback use a validated mainline commit and unique run-attempt tag", async () => {
