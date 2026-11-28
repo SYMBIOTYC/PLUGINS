@@ -273,14 +273,34 @@ function deploymentServicePrincipal(env) {
   };
 }
 
-let deploymentEventVersionId = null;
+let deploymentEventKey = null;
 let deploymentEventPromise = null;
 
 function scheduleDeploymentActivationEvent(env, ctx) {
-  const versionId = env?.CF_VERSION_METADATA?.id;
-  if (typeof versionId !== "string" || !/^[A-Za-z0-9._:-]{8,119}$/.test(versionId)) return;
+  const metadata = env?.CF_VERSION_METADATA;
+  const versionId = metadata?.id;
+  if (typeof versionId !== "string" || !/^[A-Za-z0-9._:-]{8,36}$/.test(versionId)) return;
   if (typeof ctx?.waitUntil !== "function") return;
-  if (deploymentEventVersionId === versionId && deploymentEventPromise) return;
+
+  // Cloudflare's version tag is supplied by the trusted release command.
+  // Empty tags retain compatibility with versions created before this contract.
+  const versionTag = metadata?.tag;
+  let releaseRunId = versionId;
+  if (versionTag !== undefined && versionTag !== null && versionTag !== "") {
+    if (typeof versionTag !== "string" || !/^[A-Za-z0-9._:-]{8,80}$/.test(versionTag)) {
+      console.error(JSON.stringify({
+        event: "amphetamin_deployment_activation_event_failed",
+        code: "INVALID_RELEASE_RUN_TAG"
+      }));
+      return;
+    }
+    releaseRunId = versionTag;
+  }
+
+  const eventId = releaseRunId === versionId
+    ? `deployment:${versionId}`
+    : `deployment:${releaseRunId}:${versionId}`;
+  if (deploymentEventKey === eventId && deploymentEventPromise) return;
 
   let principal;
   try {
@@ -293,13 +313,13 @@ function scheduleDeploymentActivationEvent(env, ctx) {
     return;
   }
 
-  deploymentEventVersionId = versionId;
+  deploymentEventKey = eventId;
   deploymentEventPromise = writeGroupJson(env, principal, "/v1/activation/events", {
-    event_id: `deployment:${versionId}`,
+    event_id: eventId,
     event_type: "deployment"
   }).catch(error => {
-    if (deploymentEventVersionId === versionId) {
-      deploymentEventVersionId = null;
+    if (deploymentEventKey === eventId) {
+      deploymentEventKey = null;
       deploymentEventPromise = null;
     }
     console.error(JSON.stringify({
