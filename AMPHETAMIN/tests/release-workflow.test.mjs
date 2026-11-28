@@ -36,3 +36,15 @@ test("release workflow does not print deployment credentials", async () => {
   assert.match(workflow, /CLOUDFLARE_API_TOKEN/);
   assert.doesNotMatch(workflow, /echo .*CLOUDFLARE_API_TOKEN|printf .*CLOUDFLARE_API_TOKEN/);
 });
+
+test("runs source tests before the production environment approval gate", async () => {
+  const workflow = await readFile(workflowPath, "utf8");
+  const preflight = workflow.indexOf("  preflight:");
+  const deploy = workflow.indexOf("\n  deploy:");
+  const sourceCheckout = workflow.indexOf("Check out exact source for pre-deployment tests");
+  const tests = workflow.indexOf("Run AMPHETAMIN contract tests");
+  const environment = workflow.indexOf("environment: production");
+  assert.ok(preflight >= 0 && sourceCheckout > preflight && sourceCheckout < deploy);
+  assert.ok(tests > sourceCheckout && tests < deploy);
+  assert.ok(environment > deploy);
+});
