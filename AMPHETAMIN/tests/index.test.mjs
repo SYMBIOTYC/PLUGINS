@@ -179,7 +179,7 @@ test("emits one idempotent GROUP deployment event for the first authenticated re
   assert.equal(principal.project_id, "compute");
   assert.deepEqual(principal.scopes, ["compute:activation:write"]);
   assert.deepEqual(await calls[0].json(), {
-    event_id: `deployment:${versionId}`,
+    event_id: `deployment:release-test:${versionId}`,
     event_type: "deployment"
   });
 });
@@ -251,4 +251,60 @@ test("retries a failed deployment event on the next authenticated request", asyn
   await Promise.all(pending);
   assert.equal(calls.length, 2);
   assert.equal(calls[0].url, calls[1].url);
+});
+
+
+test("counts a repeated deployment of the same Worker version as a distinct release run when its trusted version tag changes", async () => {
+  const calls = [];
+  const pending = [];
+  const env = baseEnv({
+    CF_VERSION_METADATA: { id: "version-repeat-test-20261128", tag: "amphetamin-123456789-1" },
+    GROUP: { fetch: async request => {
+      calls.push(request);
+      return Response.json({ ok: true });
+    }}
+  });
+  const ctx = { ...access, waitUntil(promise) { pending.push(promise); } };
+
+  await handleRequest(new Request("https://amphetamin.example/health"), env, ctx);
+  env.CF_VERSION_METADATA = { id: "version-repeat-test-20261128", tag: "amphetamin-123456789-2" };
+  await handleRequest(new Request("https://amphetamin.example/health"), env, ctx);
+  await Promise.all(pending);
+
+  assert.equal(calls.length, 2);
+  const first = await calls[0].json();
+  const second = await calls[1].json();
+  assert.equal(first.event_type, "deployment");
+  assert.equal(second.event_type, "deployment");
+  assert.notEqual(first.event_id, second.event_id);
+  assert.match(first.event_id, /^deployment:amphetamin-123456789-1:/);
+  assert.match(second.event_id, /^deployment:amphetamin-123456789-2:/);
+});
+
+test("falls back to Worker version ID when Cloudflare version tag is empty", async () => {
+  const calls = [];
+  const pending = [];
+  const env = baseEnv({
+    CF_VERSION_METADATA: { id: "version-fallback-test-20261128", tag: "" },
+    GROUP: { fetch: async request => { calls.push(request); return Response.json({ ok: true }); } }
+  });
+  const ctx = { ...access, waitUntil(promise) { pending.push(promise); } };
+  await handleRequest(new Request("https://amphetamin.example/health"), env, ctx);
+  await Promise.all(pending);
+  assert.equal(calls.length, 1);
+  assert.equal((await calls[0].json()).event_id, "deployment:version-fallback-test-20261128");
+});
+
+test("does not emit a deployment event with an invalid non-empty release-run tag", async () => {
+  let called = false;
+  const pending = [];
+  const env = baseEnv({
+    CF_VERSION_METADATA: { id: "version-invalid-tag-test", tag: "invalid tag with spaces" },
+    GROUP: { fetch: async () => { called = true; return Response.json({ ok: true }); } }
+  });
+  const ctx = { ...access, waitUntil(promise) { pending.push(promise); } };
+  const response = await handleRequest(new Request("https://amphetamin.example/health"), env, ctx);
+  await Promise.all(pending);
+  assert.equal(response.status, 200);
+  assert.equal(called, false);
 });
