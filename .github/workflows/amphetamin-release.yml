@@ -1,0 +1,104 @@
+name: AMPHETAMIN protected production release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_mode:
+        description: "Deploy current code or re-upload a reviewed historical source commit as rollback"
+        type: choice
+        required: true
+        default: deploy
+        options:
+          - deploy
+          - rollback
+      source_sha:
+        description: "Full 40-character commit SHA reachable from main"
+        type: string
+        required: true
+      confirm_production_deploy:
+        description: "Must be exactly yes; default is deliberately no"
+        type: choice
+        required: true
+        default: "no"
+        options:
+          - "no"
+          - "yes"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: amphetamin-production-release
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Validate release request
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Check out mainline for ancestry validation
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Validate release inputs and source ancestry
+        env:
+          RELEASE_MODE: ${{ inputs.release_mode }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          CONFIRM_PRODUCTION_DEPLOY: ${{ inputs.confirm_production_deploy }}
+        run: |
+          set -euo pipefail
+          test "$CONFIRM_PRODUCTION_DEPLOY" = "yes"
+          case "$RELEASE_MODE" in
+            deploy|rollback) ;;
+            *) echo "Invalid release mode" >&2; exit 1 ;;
+          esac
+          if [[ ! "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "source_sha must be a full lowercase 40-character commit SHA" >&2
+            exit 1
+          fi
+          git fetch origin main --no-tags
+          git cat-file -e "$SOURCE_SHA^{commit}"
+          git merge-base --is-ancestor "$SOURCE_SHA" origin/main
+          echo "Validated $RELEASE_MODE source commit on mainline history."
+
+  deploy:
+    name: Deploy reviewed Worker version
+    needs: preflight
+    if: github.ref == 'refs/heads/main' && inputs.confirm_production_deploy == 'yes'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Check out the exact reviewed source commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run AMPHETAMIN contract tests
+        working-directory: AMPHETAMIN
+        run: node --test tests/*.test.mjs
+      - name: Deploy a new Worker version with a unique release-run identity
+        working-directory: AMPHETAMIN
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RELEASE_TAG: amphetamin-${{ github.run_id }}-${{ github.run_attempt }}
+          RELEASE_MODE: ${{ inputs.release_mode }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          case "$RELEASE_MODE" in
+            deploy|rollback) ;;
+            *) echo "Invalid release mode" >&2; exit 1 ;;
+          esac
+          if [[ ! "$RELEASE_TAG" =~ ^amphetamin-[0-9]+-[0-9]+$ ]]; then
+            echo "Generated release tag failed validation" >&2
+            exit 1
+          fi
+          npx --yes wrangler@4 deploy --tag "$RELEASE_TAG"
