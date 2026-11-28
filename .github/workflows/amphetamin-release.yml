@@ -66,7 +66,7 @@ jobs:
   deploy:
     name: Deploy reviewed Worker version
     needs: preflight
-    if: github.ref == 'refs/heads/main' && inputs.confirm_production_deploy == 'yes'
+    if: github.ref == 'refs/heads/main' && github.event.inputs.confirm_production_deploy == 'yes'
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -87,12 +87,12 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          RELEASE_TAG: amphetamin-${{ github.run_id }}-${{ github.run_attempt }}
           RELEASE_MODE: ${{ inputs.release_mode }}
         run: |
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN"
           test -n "$CLOUDFLARE_ACCOUNT_ID"
+          RELEASE_TAG="amphetamin-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           case "$RELEASE_MODE" in
             deploy|rollback) ;;
             *) echo "Invalid release mode" >&2; exit 1 ;;
