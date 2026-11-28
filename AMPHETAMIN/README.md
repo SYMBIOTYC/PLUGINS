@@ -124,3 +124,20 @@ The tag is intentionally not accepted from MCP request arguments, HTTP headers, 
 **Rollback policy:** a rollback that must create a new activation pulse must re-upload the restored source/configuration as a new Worker version with a fresh release-run tag. Deploying an existing historical version ID/tag directly preserves its original metadata and is therefore idempotently treated as that original release run. This avoids fabricating a new release identity inside the running Worker.
 
 This repository currently has no automated AMPHETAMIN production deployment workflow. The command above documents the required contract only; it has not been run. No Cloudflare credentials, production settings, or deployment workflow were changed.
+
+
+## Protected manual release pipeline — source only
+
+The manual workflow is `.github/workflows/amphetamin-release.yml`. It has no push, pull-request, schedule, or tag trigger. It runs its preflight only when dispatched from `main`, requires a full source commit SHA reachable from `origin/main`, and requires the explicit input `confirm_production_deploy=yes` (default `no`).
+
+The deployment job targets GitHub Environment `production`, runs the complete AMPHETAMIN Node test suite against the exact source commit, and deploys a newly uploaded Worker version with:
+
+```sh
+npx --yes wrangler@4 deploy --tag "amphetamin-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+```
+
+Both `deploy` and `rollback` modes re-upload the selected reviewed source commit. A rollback does not use `wrangler versions deploy`; it creates a fresh Worker version and a fresh release-run identity so the GROUP activation ledger can distinguish the rollback deployment.
+
+**Mandatory repository setup before any dispatch:** configure GitHub Environment `production` with required reviewers and deployment branch restrictions (main only), and add `CLOUDFLARE_API_TOKEN` plus `CLOUDFLARE_ACCOUNT_ID` as environment secrets. The workflow declaration alone does not create reviewer protection. This repository environment configuration and secret presence have not been verified by this PR.
+
+The workflow has not been dispatched. No production deployment, Cloudflare configuration change, secret mutation, or merge was performed.
