@@ -25,7 +25,7 @@ function validateEndpoint(value) {
   return endpoint.href;
 }
 
-async function send(fetchImpl, endpoint, accessToken, method, params, id) {
+async function send(fetchImpl, endpoint, accessToken, method, params, id, protocolVersion) {
   const notification = id === undefined;
   const payload = { jsonrpc: "2.0", method };
   if (!notification) payload.id = id;
@@ -36,9 +36,10 @@ async function send(fetchImpl, endpoint, accessToken, method, params, id) {
     response = await fetchImpl(endpoint, {
       method: "POST",
       headers: {
-        accept: "application/json",
+        accept: "application/json, text/event-stream",
         "content-type": "application/json",
-        authorization: `Bearer ${accessToken}`
+        authorization: `Bearer ${accessToken}`,
+        ...(protocolVersion ? { "MCP-Protocol-Version": protocolVersion } : {})
       },
       body: JSON.stringify(payload),
       redirect: "manual"
@@ -115,8 +116,8 @@ export async function runReadOnlySmokeTest({
     throw new Error("MCP server identity does not match AMPHETAMIN");
   }
 
-  await send(fetchImpl, target, accessToken, "notifications/initialized");
-  const listed = await send(fetchImpl, target, accessToken, "tools/list", {}, 2);
+  await send(fetchImpl, target, accessToken, "notifications/initialized", undefined, undefined, EXPECTED_PROTOCOL);
+  const listed = await send(fetchImpl, target, accessToken, "tools/list", {}, 2, EXPECTED_PROTOCOL);
   if (!Array.isArray(listed.tools)) throw new Error("MCP tools/list returned an invalid tool list");
   const names = listed.tools.map(tool => tool?.name);
   const sortedNames = [...names].sort();
@@ -132,7 +133,7 @@ export async function runReadOnlySmokeTest({
   const called = await send(fetchImpl, target, accessToken, "tools/call", {
     name: "group.health",
     arguments: {}
-  }, 3);
+  }, 3, EXPECTED_PROTOCOL);
 
   return {
     authenticated: true,
