@@ -134,3 +134,77 @@ test("applies Origin validation to the health route as well", async () => {
   const response = await handleRequest(request, baseEnv(), access);
   assert.equal(response.status, 403);
 });
+
+
+test("emits one idempotent GROUP deployment event for the first authenticated request of a Worker version", async () => {
+  const versionId = "version-deployment-test-20261128";
+  const calls = [];
+  const pending = [];
+  const env = baseEnv({
+    CF_VERSION_METADATA: { id: versionId, tag: "release-test", timestamp: "2026-11-28T14:00:00.000Z" },
+    GROUP: { fetch: async request => {
+      calls.push(request);
+      return Response.json({
+        activation_remaining_minutes: 180,
+        deployment_streak: 1,
+        drive_multiplier_percent: 110,
+        burnout_score: 15,
+        recovery_remainder_minutes: 0,
+        updated_at: "2026-11-28T14:00:00.000Z",
+        version: 1,
+        replayed: false
+      });
+    }}
+  });
+  const ctx = {
+    ...access,
+    waitUntil(promise) { pending.push(promise); }
+  };
+  const health = () => new Request("https://amphetamin.example/health", { method: "GET" });
+
+  const first = await handleRequest(health(), env, ctx);
+  const second = await handleRequest(health(), env, ctx);
+  await Promise.all(pending);
+
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 200);
+  assert.equal(calls.length, 1);
+  assert.equal(new URL(calls[0].url).pathname, "/v1/activation/events");
+  assert.equal(calls[0].method, "POST");
+  assert.equal(calls[0].headers.get("x-symbiotyc-caller"), "amphetamin");
+  assert.equal(calls[0].headers.get("content-type"), "application/json");
+  const principal = JSON.parse(Buffer.from(calls[0].headers.get("x-symbiotyc-principal"), "base64url").toString("utf8"));
+  assert.equal(principal.kind, "service");
+  assert.equal(principal.tenant_id, "symbiotyc");
+  assert.equal(principal.project_id, "compute");
+  assert.deepEqual(principal.scopes, ["compute:activation:write"]);
+  assert.deepEqual(await calls[0].json(), {
+    event_id: `deployment:${versionId}`,
+    event_type: "deployment"
+  });
+});
+
+test("does not emit a deployment event before Cloudflare Access authentication", async () => {
+  let called = false;
+  const env = baseEnv({
+    CF_VERSION_METADATA: { id: "version-unauthenticated-test-20261128" },
+    GROUP: { fetch: async () => { called = true; return Response.json({}); } }
+  });
+  const request = new Request("https://amphetamin.example/health", { method: "GET" });
+  const response = await handleRequest(request, env, {});
+  assert.equal(response.status, 401);
+  assert.equal(called, false);
+});
+
+test("skips deployment event emission when version metadata is unavailable", async () => {
+  let called = false;
+  const pending = [];
+  const env = baseEnv({
+    GROUP: { fetch: async () => { called = true; return Response.json({}); } }
+  });
+  const ctx = { ...access, waitUntil(promise) { pending.push(promise); } };
+  const response = await handleRequest(new Request("https://amphetamin.example/health"), env, ctx);
+  await Promise.all(pending);
+  assert.equal(response.status, 200);
+  assert.equal(called, false);
+});
