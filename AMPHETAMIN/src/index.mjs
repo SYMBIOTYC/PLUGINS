@@ -221,6 +221,85 @@ async function readGroupJson(env, principal, path) {
   return { status_code: response.status, body };
 }
 
+
+async function writeGroupJson(env, principal, path, payload) {
+  if (!env?.GROUP || typeof env.GROUP.fetch !== "function") {
+    throw new Error("GROUP service binding is unavailable");
+  }
+  const response = await env.GROUP.fetch(new Request(`https://group.internal${path}`, {
+    method: "POST",
+    headers: {
+      "accept": "application/json",
+      "content-type": "application/json",
+      "x-symbiotyc-caller": "amphetamin",
+      "x-symbiotyc-principal": encodeGroupPrincipal(principal)
+    },
+    body: JSON.stringify(payload)
+  }));
+  const text = await readResponseLimited(response, MAX_GROUP_RESPONSE_BYTES);
+  let body;
+  try { body = JSON.parse(text); }
+  catch { throw new Error("GROUP returned an invalid JSON response"); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new Error("GROUP returned an invalid response object");
+  }
+  if (!response.ok) {
+    const error = new Error("GROUP rejected the activation event");
+    error.code = typeof body?.error?.code === "string" ? body.error.code : `GROUP_HTTP_${response.status}`;
+    throw error;
+  }
+  return body;
+}
+
+function deploymentServicePrincipal(env) {
+  const tenantId = env?.COMPUTE_TENANT_ID;
+  if (typeof tenantId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(tenantId)) {
+    const error = new Error("trusted runtime tenant mapping is unavailable");
+    error.code = "TENANT_MAPPING_UNAVAILABLE";
+    throw error;
+  }
+  const projectId = env?.COMPUTE_PROJECT_ID;
+  if (typeof projectId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(projectId)) {
+    const error = new Error("trusted runtime project mapping is unavailable");
+    error.code = "PROJECT_MAPPING_UNAVAILABLE";
+    throw error;
+  }
+  return {
+    kind: "service",
+    tenant_id: tenantId,
+    project_id: projectId,
+    actor_id: "amphetamin-deployment-controller",
+    scopes: ["compute:activation:write"]
+  };
+}
+
+let deploymentEventVersionId = null;
+let deploymentEventPromise = null;
+
+function scheduleDeploymentActivationEvent(env, ctx) {
+  const versionId = env?.CF_VERSION_METADATA?.id;
+  if (typeof versionId !== "string" || !/^[A-Za-z0-9._:-]{8,119}$/.test(versionId)) return;
+  if (typeof ctx?.waitUntil !== "function") return;
+  if (deploymentEventVersionId === versionId && deploymentEventPromise) return;
+
+  deploymentEventVersionId = versionId;
+  const principal = deploymentServicePrincipal(env);
+  deploymentEventPromise = writeGroupJson(env, principal, "/v1/activation/events", {
+    event_id: `deployment:${versionId}`,
+    event_type: "deployment"
+  }).catch(error => {
+    if (deploymentEventVersionId === versionId) {
+      deploymentEventVersionId = null;
+      deploymentEventPromise = null;
+    }
+    console.error(JSON.stringify({
+      event: "amphetamin_deployment_activation_event_failed",
+      code: typeof error?.code === "string" ? error.code : "ACTIVATION_EVENT_WRITE_FAILED"
+    }));
+  });
+  ctx.waitUntil(deploymentEventPromise);
+}
+
 async function executeSkill(env, principal, requestId, skillId, input) {
   if (!env?.RUNTIME_DB || typeof env.RUNTIME_DB.prepare !== "function") {
     throw new Error("durable Tool/Skill Runtime database binding is unavailable");
@@ -315,6 +394,7 @@ export async function handleRequest(request, env, ctx) {
       "www-authenticate": "Bearer"
     });
   }
+  scheduleDeploymentActivationEvent(env, ctx);
   if (url.pathname === "/health") {
     if (request.method !== "GET") return new Response(null, { status: 405, headers: { allow: "GET" } });
     return json({ ok: true, service: SERVER_INFO.name, version: SERVER_INFO.version, runtime: "tool-skill-v1" });
