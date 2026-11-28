@@ -62,6 +62,11 @@ jobs:
           git cat-file -e "$SOURCE_SHA^{commit}"
           git merge-base --is-ancestor "$SOURCE_SHA" origin/main
           echo "Validated $RELEASE_MODE source commit on mainline history."
+      - name: Check out exact source for pre-deployment tests
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
 
   deploy:
     name: Deploy reviewed Worker version
