@@ -101,4 +101,4 @@ jobs:
             echo "Generated release tag failed validation" >&2
             exit 1
           fi
-          npx --yes wrangler@4 deploy --tag "$RELEASE_TAG"
+          npx --yes wrangler@4.169.0 deploy --tag "$RELEASE_TAG"
