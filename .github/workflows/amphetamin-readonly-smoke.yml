@@ -1,0 +1,42 @@
+name: AMPHETAMIN authenticated read-only MCP smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: amphetamin-readonly-mcp-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Authenticated MCP read-only contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run AMPHETAMIN unit tests
+        working-directory: AMPHETAMIN
+        run: |
+          npm test
+
+      - name: Run authenticated read-only MCP smoke test
+        working-directory: AMPHETAMIN
+        env:
+          AMPHETAMIN_ACCESS_TOKEN: ${{ secrets.AMPHETAMIN_ACCESS_TOKEN }}
+          AMPHETAMIN_MCP_ENDPOINT: https://symbiotyc-amphetamin-mcp.vladyslavchaplygin.workers.dev/mcp
+        run: |
+          if [ -z "$AMPHETAMIN_ACCESS_TOKEN" ]; then
+            echo "::error::Required repository secret AMPHETAMIN_ACCESS_TOKEN is not configured."
+            exit 1
+          fi
+          node scripts/mcp-read-only-smoke.mjs
