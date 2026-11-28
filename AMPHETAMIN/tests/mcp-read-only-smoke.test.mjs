@@ -62,6 +62,12 @@ test("performs initialize, initialized notification, tools/list and read-only gr
     "initialize", "notifications/initialized", "tools/list", "tools/call"
   ]);
   assert.equal(JSON.parse(requests[3].init.body).params.name, "group.health");
+  assert.match(requests[0].init.headers.accept, /application\\/json/);
+  assert.match(requests[0].init.headers.accept, /text\\/event-stream/);
+  assert.equal(requests[0].init.headers["MCP-Protocol-Version"], undefined);
+  for (const request of requests.slice(1)) {
+    assert.equal(request.init.headers["MCP-Protocol-Version"], "2025-03-26");
+  }
 });
 
 test("rejects missing credentials before making a network request", async () => {
