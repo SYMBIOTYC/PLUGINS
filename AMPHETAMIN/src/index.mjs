@@ -282,8 +282,18 @@ function scheduleDeploymentActivationEvent(env, ctx) {
   if (typeof ctx?.waitUntil !== "function") return;
   if (deploymentEventVersionId === versionId && deploymentEventPromise) return;
 
+  let principal;
+  try {
+    principal = deploymentServicePrincipal(env);
+  } catch (error) {
+    console.error(JSON.stringify({
+      event: "amphetamin_deployment_activation_event_failed",
+      code: typeof error?.code === "string" ? error.code : "TRUSTED_RUNTIME_MAPPING_UNAVAILABLE"
+    }));
+    return;
+  }
+
   deploymentEventVersionId = versionId;
-  const principal = deploymentServicePrincipal(env);
   deploymentEventPromise = writeGroupJson(env, principal, "/v1/activation/events", {
     event_id: `deployment:${versionId}`,
     event_type: "deployment"
