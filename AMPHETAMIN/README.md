@@ -80,3 +80,21 @@ The production Access application has Managed OAuth and Dynamic Client Registrat
 - `https://chatgpt.com/connector/oauth/*` — callback-ID-specific ChatGPT callback path.
 
 The existing owner-only Access allow policy, 12-hour Access session, Worker deployment, GROUP Service Binding, and D1 binding were preserved. This fixes the callback allowlist gap; it does not by itself prove DCR registration, browser authorization, MCP initialize/tools/list, or a real tool invocation. Those authenticated end-to-end checks remain outstanding.
+
+
+## GROUP activation deployment events — source integrated, not deployed
+
+The Worker binds Cloudflare version metadata through `CF_VERSION_METADATA`. After Cloudflare Access has authenticated the first request handled by a new Worker version, the Worker schedules one metadata-only deployment event through the private GROUP Service Binding:
+
+- `event_id = deployment:<CF_VERSION_METADATA.id>`
+- `event_type = deployment`
+- principal kind: `service`
+- tenant/project: server-side `COMPUTE_TENANT_ID` and `COMPUTE_PROJECT_ID`
+- scope: `compute:activation:write` only
+- GROUP assigns the event timestamp and persists the idempotency ledger.
+
+The event is sent with `ctx.waitUntil()`, does not block the MCP response, and is retried on a later authenticated request if GROUP rejects the first attempt. Repeated isolates or requests for the same Worker version reuse the same event ID, so GROUP applies the deployment pulse once. The MCP tool registry remains read-only; no write tool or caller-supplied deployment identifier is exposed.
+
+**Timing boundary:** Cloudflare version metadata is observed on the first authenticated request after a version is deployed, not at the exact deploy instant. A version that receives no authenticated traffic produces no event until traffic arrives. Re-deploying/rolling back to an already-seen version ID is treated as the same version event. A future release pipeline can supply a distinct trusted deployment-run identifier if each rollout attempt, including rollback to an old version, must count separately.
+
+This is source-only until the reviewed PLUGINS change and GROUP PR #26 are accepted and deployed. No production Worker or D1 changes were made.
