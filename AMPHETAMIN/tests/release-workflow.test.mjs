@@ -25,7 +25,7 @@ test("release and rollback use a validated mainline commit and unique run-attemp
   assert.match(workflow, /\^\[0-9a-f\]\{40\}\$/);
   assert.match(workflow, /git merge-base --is-ancestor/);
   assert.match(workflow, /amphetamin-\$\{GITHUB_RUN_ID\}-\$\{GITHUB_RUN_ATTEMPT\}/);
-  assert.match(workflow, /wrangler@4\\.169\\.0 deploy --tag/);
+  assert.ok(workflow.includes("wrangler@4.169.0 deploy --tag"));
   assert.doesNotMatch(workflow, /wrangler versions deploy/);
 });
 
