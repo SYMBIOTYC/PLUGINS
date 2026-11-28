@@ -133,7 +133,7 @@ The manual workflow is `.github/workflows/amphetamin-release.yml`. It has no pus
 The deployment job targets GitHub Environment `production`, runs the complete AMPHETAMIN Node test suite against the exact source commit, and deploys a newly uploaded Worker version with:
 
 ```sh
-npx --yes wrangler@4 deploy --tag "amphetamin-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+npx --yes wrangler@4.169.0 deploy --tag "amphetamin-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 ```
 
 Both `deploy` and `rollback` modes re-upload the selected reviewed source commit. A rollback does not use `wrangler versions deploy`; it creates a fresh Worker version and a fresh release-run identity so the GROUP activation ledger can distinguish the rollback deployment.
