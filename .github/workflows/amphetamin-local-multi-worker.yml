@@ -5,7 +5,6 @@ on:
     paths:
       - "AMPHETAMIN/tests/local-multi-worker.integration.mjs"
       - "AMPHETAMIN/tests/fixtures/**"
-      - ".github/workflows/amphetamin-local-multi-worker.yml"
   workflow_dispatch:
 
 permissions:
