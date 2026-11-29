@@ -134,3 +134,63 @@ test("applies Origin validation to the health route as well", async () => {
   const response = await handleRequest(request, baseEnv(), access);
   assert.equal(response.status, 403);
 });
+
+
+test("does not touch GROUP or D1 before Access authentication succeeds", async () => {
+  const db = new FakeD1();
+  let groupCalls = 0;
+  const env = {
+    COMPUTE_TENANT_ID: "symbiotyc",
+    COMPUTE_PROJECT_ID: "compute",
+    RUNTIME_DB: db,
+    GROUP: { fetch: async () => { groupCalls += 1; throw new Error("must not run"); } }
+  };
+  const response = await handleRequest(
+    rpc("tools/call", { name: "group.health", arguments: {} }),
+    env,
+    {}
+  );
+  assert.equal(response.status, 401);
+  assert.equal(groupCalls, 0);
+  assert.equal(db.auditEvents.length, 0);
+  assert.equal(db.idempotency.size, 0);
+});
+
+test("quarantines a GROUP health response that violates the private control-plane contract", async () => {
+  const db = new FakeD1();
+  let groupCalls = 0;
+  const env = {
+    COMPUTE_TENANT_ID: "symbiotyc",
+    COMPUTE_PROJECT_ID: "compute",
+    RUNTIME_DB: db,
+    GROUP: {
+      fetch: async request => {
+        groupCalls += 1;
+        assert.equal(request.method, "GET");
+        assert.equal(new URL(request.url).origin, "https://group.internal");
+        assert.equal(new URL(request.url).pathname, "/health");
+        return Response.json({
+          status: "ok",
+          service: "symbiotyc-group-control-plane",
+          protocol: "symbiotyc.compute.v1",
+          dispatch_enabled: true
+        });
+      }
+    }
+  };
+
+  const payload = await (await handleRequest(
+    rpc("tools/call", { name: "group.health", arguments: {} }),
+    env,
+    access
+  )).json();
+
+  assert.equal(groupCalls, 1);
+  assert.equal(payload.result.isError, true);
+  assert.match(payload.result.content[0].text, /OUTCOME_UNKNOWN/);
+  assert.equal(db.idempotency.size, 2);
+  assert.ok([...db.idempotency.values()].every(row => row.status === "unknown"));
+  assert.equal(db.auditEvents.length, 6);
+  assert.ok(db.auditEvents.every(event => event.tenant_id === "symbiotyc"));
+  assert.ok(db.auditEvents.every(event => !event.metadata_json.includes("owner@example.invalid")));
+});
