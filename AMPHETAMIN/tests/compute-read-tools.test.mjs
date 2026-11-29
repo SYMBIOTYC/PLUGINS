@@ -21,7 +21,7 @@ const decodePrincipal = request => {
   return JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
 };
 
-test("MCP lists only health and the two read-only compute tools", async () => {
+test("MCP lists only verified health and read-only compute tools", async () => {
   const response = await handleRequest(rpc("tools/list"), envFor(async () => Response.json({})), identity);
   const payload = await response.json();
   assert.deepEqual(payload.result.tools.map(tool => tool.name), [
