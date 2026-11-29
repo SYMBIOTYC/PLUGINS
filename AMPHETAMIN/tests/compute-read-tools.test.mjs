@@ -28,7 +28,8 @@ test("MCP lists only health and the two read-only compute tools", async () => {
     "group.health",
     "compute_capabilities",
     "compute_get_job",
-    "compute_activation_state"
+    "compute_activation_state",
+    "compute_activation_evaluate"
   ]);
   const getJob = payload.result.tools.find(tool => tool.name === "compute_get_job");
   assert.deepEqual(getJob.inputSchema.required, ["job_id"]);
