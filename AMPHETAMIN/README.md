@@ -32,7 +32,7 @@ This is a parity adapter implemented in TypeScript for the Cloudflare Worker. Th
 
 This staged reduction is intentional: no operation may bypass the runtime boundary merely to preserve a previous MCP tool listing.
 
-The policy evaluation tool is a telemetry what-if/evaluation surface, not an autonomous scaling trigger. Its caller-supplied telemetry must come from a trusted upstream controller before any future automated use; the current MCP interface does not schedule, dispatch, or provision work.
+The policy evaluation tool is a telemetry what-if/evaluation surface, not an autonomous scaling trigger. Its caller-supplied telemetry must come from a trusted upstream controller before any future automated use; the current MCP interface does not schedule, dispatch, or provision work. A successful evaluation is observational only: it does not write an activation event or update the durable activation ledger; GROUP's deployment event and internal scheduled recovery paths own those transitions.
 
 ## Identity and trust
 
