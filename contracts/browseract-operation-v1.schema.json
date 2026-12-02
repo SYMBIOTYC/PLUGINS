@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/SYMBIOTYC/PLUGINS/blob/main/contracts/browseract-operation-v1.schema.json",
+  "title": "SYMBIOTYC BrowserAct Operation Request v1",
+  "description": "Strict adapter request envelope. Caller identity and scopes are supplied by the authenticated Tool Runtime principal; browser credentials and arbitrary code execution are never accepted.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "request_id",
+    "session_id",
+    "operation_id",
+    "idempotency_key",
+    "input"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "request_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "session_id": {
+      "type": "string",
+      "minLength": 24,
+      "maxLength": 128,
+      "pattern": "^browser_session_[A-Za-z0-9._:-]{6,112}$"
+    },
+    "operation_id": {
+      "type": "string",
+      "enum": [
+        "browser.session.status",
+        "browser.page.inspect",
+        "browser.page.screenshot",
+        "browser.page.navigate",
+        "browser.element.click",
+        "browser.form.fill",
+        "browser.network.summary",
+        "browser.session.close"
+      ]
+    },
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 16,
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]+$"
+    },
+    "approval_id": {
+      "type": "string",
+      "minLength": 16,
+      "maxLength": 128,
+      "pattern": "^approval_[A-Za-z0-9._:-]{6,120}$"
+    },
+    "input": {
+      "type": "object",
+      "maxProperties": 64
+    }
+  }
+}
