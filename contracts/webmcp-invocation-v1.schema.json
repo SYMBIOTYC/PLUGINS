@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/SYMBIOTYC/PLUGINS/blob/main/contracts/webmcp-invocation-v1.schema.json",
+  "title": "SYMBIOTYC WebMCP Invocation Request v1",
+  "description": "Strict invocation envelope for a previously discovered page-scoped binding. Origin, tab, document generation and caller authority are resolved from trusted host state, never accepted from invocation input.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "request_id",
+    "binding_id",
+    "tool_name",
+    "idempotency_key",
+    "input"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "request_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "binding_id": {
+      "type": "string",
+      "minLength": 24,
+      "maxLength": 128,
+      "pattern": "^webmcp_binding_[A-Za-z0-9._:-]{6,112}$"
+    },
+    "tool_name": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z][A-Za-z0-9_.:-]*$"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 16,
+      "maxLength": 256,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]+$"
+    },
+    "approval_id": {
+      "type": "string",
+      "minLength": 16,
+      "maxLength": 128,
+      "pattern": "^approval_[A-Za-z0-9._:-]{6,120}$"
+    },
+    "input": {
+      "type": "object",
+      "maxProperties": 64
+    }
+  }
+}
