@@ -1,0 +1,97 @@
+{
+  "schema_version": "1.0",
+  "tools": {
+    "tool.remoteview": {
+      "status": "contract_only",
+      "invocations": {
+        "remoteview.device.status": {
+          "status": "contract_only",
+          "side_effect": "read",
+          "required_scopes": ["remoteview.device.read"],
+          "input_schema": { "type": "object", "additionalProperties": false }
+        },
+        "remoteview.command.dispatch": {
+          "status": "contract_only",
+          "side_effect": "write",
+          "required_scopes": ["remoteview.command.dispatch"],
+          "input_schema": { "type": "object", "additionalProperties": false }
+        }
+      }
+    },
+    "tool.browseract": {
+      "status": "contract_only",
+      "invocations": {
+        "browser.session.status": {
+          "status": "contract_only",
+          "side_effect": "read",
+          "required_scopes": ["browser.session.read"],
+          "input_schema": { "type": "object", "additionalProperties": false }
+        },
+        "browser.page.inspect": {
+          "status": "contract_only",
+          "side_effect": "read",
+          "required_scopes": ["browser.page.read"],
+          "input_schema": { "type": "object", "additionalProperties": false }
+        },
+        "browser.page.navigate": {
+          "status": "contract_only",
+          "side_effect": "write",
+          "required_scopes": ["browser.page.navigate"],
+          "input_schema": { "type": "object", "additionalProperties": false }
+        },
+        "browser.element.click": {
+          "status": "contract_only",
+          "side_effect": "write",
+          "required_scopes": ["browser.page.interact"],
+          "input_schema": { "type": "object", "additionalProperties": false }
+        },
+        "browser.form.fill": {
+          "status": "contract_only",
+          "side_effect": "write",
+          "required_scopes": ["browser.form.fill"],
+          "input_schema": { "type": "object", "additionalProperties": false }
+        },
+        "browser.network.summary": {
+          "status": "contract_only",
+          "side_effect": "read",
+          "required_scopes": ["browser.network.metadata"],
+          "input_schema": { "type": "object", "additionalProperties": false }
+        },
+        "browser.session.close": {
+          "status": "contract_only",
+          "side_effect": "write",
+          "required_scopes": ["browser.session.manage"],
+          "input_schema": { "type": "object", "additionalProperties": false }
+        }
+      }
+    },
+    "tool.webmcp": {
+      "status": "contract_only",
+      "invocations": {
+        "webmcp.tools.discover": {
+          "status": "contract_only",
+          "side_effect": "read",
+          "required_scopes": ["webmcp.binding.read"],
+          "input_schema": { "type": "object", "additionalProperties": false }
+        },
+        "webmcp.tools.invoke": {
+          "status": "contract_only",
+          "side_effect": "write",
+          "required_scopes": ["webmcp.tool.invoke"],
+          "input_schema": { "type": "object", "additionalProperties": false }
+        }
+      }
+    },
+    "tool.nvidia.vision": {
+      "status": "contract_only",
+      "invocations": {
+        "nvidia.vision.detect": {
+          "status": "contract_only",
+          "side_effect": "compute",
+          "required_scopes": ["nvidia.vision.execute"],
+          "input_schema": { "type": "object", "additionalProperties": false }
+        }
+      }
+    }
+  }
+}

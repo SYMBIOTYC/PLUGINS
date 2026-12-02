@@ -30,7 +30,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install pinned schema validator
-        run: python -m pip install --disable-pip-version-check --no-input "jsonschema==4.23.0"
+        run: python -m pip install --disable-pip-version-check --no-input "jsonschema[format]==4.23.0"
 
       - name: Validate plugin event contract
         run: python -m unittest discover -s tests -p "test_*.py" -v
