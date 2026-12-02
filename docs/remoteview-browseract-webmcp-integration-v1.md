@@ -285,7 +285,7 @@ The reference interfaces live in `runtime/adapter_contracts.py`. They are struct
 
 `validate_adapter(capability, adapter)` checks that the capability is known and that all required methods are callable. It does not instantiate, invoke, connect, install, authenticate, or verify an adapter. A fake adapter passing this structural check is not evidence of a live integration.
 
-The interface layer is deliberately not wired into `ToolRuntime` yet. The host must first map a verified Tool/Invocation pair to a statically configured adapter method, preserve the Tool Runtime's scope/approval/idempotency/audit gates, and bind verification evidence to the exact adapter build and deployment. Contract-only registry entries remain non-callable.
+The interface layer is exposed through `build_adapter_handlers()`, which creates handler closures only from trusted host-side `AdapterBinding` records. It rejects missing adapters, unsupported methods, duplicate bindings, invalid scopes, and any Tool/Invocation pair not already `verified`. The returned mapping can be supplied as the Tool Runtime's handler map; the Tool Runtime still independently enforces principal scopes, approvals, idempotency, and audit. Contract-only registry entries remain non-callable. This is a local binding mechanism, not a network adapter or proof of provider connectivity.
 
 ### Adapter implementation gates
 
