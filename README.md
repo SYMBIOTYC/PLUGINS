@@ -29,3 +29,20 @@ The [`AMPHETAMIN/`](AMPHETAMIN/) directory now contains the source for the live 
 ## Operational boundary
 
 The Python Tool and Skill runtimes remain in-process reference cores. The live Cloudflare Worker uses a tested TypeScript parity adapter for the three read-only operations (`group.health`, `compute_capabilities`, and `compute_get_job`); it does not import Python code. The host authenticates through Cloudflare Access, derives tenant/actor/scopes server-side, and uses the shared GROUP D1 runtime ledger for idempotency and metadata-only audit. Compute writes and cancellation remain withheld pending live GROUP approval routes, approval creation, dispatcher readiness, and end-to-end parity. Skill definitions are trusted server-side mappings; they cannot widen Tool scopes or execute arbitrary catalog text. All current awesome-selfhosted candidates remain discovery-only; no production dispatch is enabled.
+
+## SYMBIOTYC Cloud — Documentation & Integration
+
+### Canonical Documentation
+- [Public API Wiki](https://github.com/SYMBIOTYC/CLOUD)
+- [Public Site](https://symbiotyc.github.io/CLOUD/) — target URL; live publication not verified — target URL; live publication not verified
+
+### Component Documentation
+- Sector: Plugin Workflow Hub / Runtime
+- [Canonical sector documentation] (private Cloud Wiki; access-controlled)
+- Component repository: https://github.com/SYMBIOTYC/PLUGINS
+
+### Ownership
+- Platform architecture: private Cloud Wiki
+- Public API contracts and catalogs: SYMBIOTYC/CLOUD
+- Component implementation: this repository
+- Cross-project inventory and relationships: SYMBIOTYC/Ecosystem-Registry
