@@ -77,6 +77,10 @@ Every command must be bound server-side to:
 
 The caller may supply typed operation input and an opaque approval ID only. It must not supply tenant, actor, scopes, device credentials, endpoint URLs, shell fragments, or approval claims.
 
+The machine-readable delivery envelope is `contracts/remoteview-command-v1.schema.json`. Its strict top-level allowlist requires a command UUID, enrolled device ID, namespaced operation ID, lease ID, positive sequence, idempotency key, SHA-256 request digest, issue/expiry timestamps, typed input object, and signed-envelope material. Unknown top-level properties are rejected. Operation-specific input schemas and the device/tenant authorization checks remain server-side registry responsibilities.
+
+The JSON Schema checks structure and encoding only; it does **not** verify the cryptographic signature, compare expiry with the current clock, prove that expiry follows issue time, validate the lease against the control plane, or enforce monotonic sequence state. The receiving agent/control plane must perform those checks before execution, bind the signature to a canonical serialization and the enrolled device-key version, and reject expired, revoked, replayed, or out-of-order commands. A schema-valid envelope is not proof of authorization.
+
 ### Device connection
 
 Prefer a device-initiated outbound mutually authenticated channel. Do not require an inbound listener on a consumer device. Enrollment must use a one-time, short-lived claim; rotate device credentials after enrollment and support immediate revocation.
@@ -238,6 +242,7 @@ No production activation until all of the following exist:
 As of this proposal:
 
 - The SYMBIOTYC Tool and Skill Runtime v1 reference cores exist, with explicit trust, approval, idempotency, and audit boundaries.
+- A strict RemoteView command-envelope schema and negative/positive contract tests are now included on the PR branch. The tests are wired into the repository's existing unittest discovery workflow; CI evidence is still pending.
 - No RemoteView-specific repository or callable RemoteView connector was identified in the current connected tool inventory.
 - The BrowserAct CLI is not installed in the current execution environment. `uv` is present, but a previous Python 3.12 bootstrap attempt failed at external download/DNS; no browser session was created.
 - The current NVIDIA catalog was checked. No GPU host or NVIDIA product target has been established, so no NVIDIA skill or driver/toolkit installation is authorized or justified.
