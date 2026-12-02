@@ -85,6 +85,8 @@ The JSON Schema checks structure and encoding only; it does **not** verify the c
 
 Prefer a device-initiated outbound mutually authenticated channel. Do not require an inbound listener on a consumer device. Enrollment must use a one-time, short-lived claim; rotate device credentials after enrollment and support immediate revocation.
 
+For mobile UI control, the pinned Agent Device skill is a possible provider adapter: it supports Android app navigation, accessibility snapshots, taps, typing, scrolling, and evidence capture. It is not a RemoteView transport or control plane, and its CLI/device bridge is not present in this runtime. Keep it behind a separately registered adapter; do not treat skill availability as proof that a phone is paired or reachable.
+
 ### Command lifecycle
 
 `queued -> leased -> running -> succeeded | failed | unknown | cancelled | expired`
@@ -124,6 +126,8 @@ Security invariants:
 - Browser automation must not silently perform purchases, send messages, publish content, delete data, or change account/security settings. Those actions require the Tool Runtime's consequential-operation approval path.
 
 The machine-readable adapter envelope is `contracts/browseract-operation-v1.schema.json`. It allows only the reviewed BrowserAct operation IDs and opaque session/idempotency handles; it rejects caller-supplied identity, scopes, cookies, authorization values, shell commands, and arbitrary JavaScript. The `input` object is validated again against the operation-specific schema registered in the trusted Tool Runtime. Navigation destinations must be checked against the session's origin policy by the adapter; a schema-valid URL is not authorization.
+
+The official BrowserAct skill requires the agent to load its matching CLI-provided `core` workflow before issuing browser commands. First-time CLI installation and browser creation are separate gates; do not bypass them or start a browser as an installation smoke test. The current host has no installed CLI or browser session, and the earlier install attempt failed during external Python bootstrap.
 
 ## 6. WebMCP page bridge
 
@@ -168,6 +172,8 @@ Potential lanes, subject to actual hardware and task fit:
 - TensorRT for optimized inference on supported NVIDIA GPUs;
 - Jetson / JetPack skills for edge-device setup;
 - CUDA host setup only when an actual NVIDIA GPU host is selected.
+
+The pinned NVIDIA DeepStream evaluation/fine-tuning skill is specifically for object detection, not general browser automation or non-vision workloads. Its documented path requires a supported Linux/WSL2 host with an NVIDIA GPU, Docker GPU access, a TAO Skill Bank dependency, and a passing preflight. No such GPU host is currently established, so this skill remains a discovered candidate rather than an installed or executable dependency.
 
 The NVIDIA skill catalog explicitly requires user approval before installing or modifying skills. Therefore discovery may be autonomous, but installation, driver changes, CUDA changes, container toolkit changes, and GPU host reconfiguration require explicit approval.
 
