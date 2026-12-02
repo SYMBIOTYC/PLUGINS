@@ -15,6 +15,15 @@ Shared contracts and runtime core for SYMBIOTYC plugin, Tool and Skill invocatio
 
 The [`AMPHETAMIN/`](AMPHETAMIN/) directory now contains the source for the live Access-protected Cloudflare MCP Worker `symbiotyc-amphetamin-mcp`. PR #18 is merged and deployed. The current Worker exposes three read-only tools—`group.health`, `compute_capabilities`, and `compute_get_job`—through the TypeScript Skill Runtime → Tool Runtime adapter, D1 idempotency/audit, and private GROUP Service Binding. The GROUP approval service is merged in source and its D1 migration is applied to production, but the live GROUP Worker upgrade was blocked by Cloudflare security. The AMPHETAMIN approval consumer is now merged in PLUGINS PR #21 (`8b69c756d6a5e757126b6f0f326ec4f7dde8372d`) and all three host/edge/contract CI workflows passed. It remains gated by `GROUP_APPROVALS_LIVE` and is not deployed. Approval creation is not yet exposed, and submit/cancel tools remain unadvertised. See the [AMPHETAMIN deployment and source audit](docs/amphetamin-host-source-audit.md).
 
+## RemoteView / BrowserAct / WebMCP adapter contracts
+
+- [Integration architecture and trust boundaries](docs/remoteview-browseract-webmcp-integration-v1.md)
+- [Tool Registry v1 schema](contracts/tool-registry-v1.schema.json)
+- [Contract-only adapter registry](registry/remoteview-browseract-webmcp-v1.json)
+- [Registry lifecycle tests](tests/test_remoteview_browseract_webmcp_registry.py)
+
+The RemoteView, BrowserAct, WebMCP, and optional NVIDIA vision entries are deliberately `contract_only` at both tool and invocation level. The existing Tool Runtime accepts only `verified` entries, so these records are non-callable metadata until adapters, policy checks, deployment evidence, and explicit verification are completed. The NVIDIA entry is an optional compute capability, not a dependency of browser or device automation.
+
 ## Runtime core
 
 - [In-process typed Tool invocation runtime](runtime/tool_runtime.py)
