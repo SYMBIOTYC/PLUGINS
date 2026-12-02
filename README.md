@@ -23,6 +23,7 @@ The [`AMPHETAMIN/`](AMPHETAMIN/) directory now contains the source for the live 
 - [Registry lifecycle tests](tests/test_remoteview_browseract_webmcp_registry.py)
 - [Adapter interface definitions](runtime/adapter_contracts.py)
 - [Adapter interface contract tests](tests/test_adapter_contracts.py)
+- [Verified adapter handler binding tests](tests/test_adapter_binding.py)
 
 The RemoteView, BrowserAct, WebMCP, and optional NVIDIA vision entries are deliberately `contract_only` at both tool and invocation level. The existing Tool Runtime accepts only `verified` entries, so these records are non-callable metadata until adapters, policy checks, deployment evidence, and explicit verification are completed. The NVIDIA entry is an optional compute capability, not a dependency of browser or device automation.
 
