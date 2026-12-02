@@ -246,7 +246,7 @@ No production activation until all of the following exist:
 As of this proposal:
 
 - The SYMBIOTYC Tool and Skill Runtime v1 reference cores exist, with explicit trust, approval, idempotency, and audit boundaries.
-- Strict RemoteView, BrowserAct, and WebMCP request-envelope schemas and positive/negative contract tests are included on the PR branch. They are wired into the repository's existing unittest discovery workflow; CI evidence is still pending.
+- Strict RemoteView, BrowserAct, and WebMCP request-envelope schemas and positive/negative contract tests are included on the PR branch. The three test modules are wired into the repository's existing unittest discovery workflow; isolated local verification has passed, while GitHub Actions evidence is still pending.
 - No RemoteView-specific repository or callable RemoteView connector was identified in the current connected tool inventory.
 - The BrowserAct CLI is not installed in the current execution environment. `uv` is present, but a previous Python 3.12 bootstrap attempt failed at external download/DNS; no browser session was created.
 - The current NVIDIA catalog was checked. No GPU host or NVIDIA product target has been established, so no NVIDIA skill or driver/toolkit installation is authorized or justified.
