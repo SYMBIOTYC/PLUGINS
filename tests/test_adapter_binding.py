@@ -1,6 +1,7 @@
 import unittest
 from dataclasses import dataclass
 
+from runtime.tool_runtime import InMemoryIdempotencyStore, ToolRuntime
 from runtime.adapter_contracts import (
     AdapterBinding,
     AdapterContractError,
@@ -63,6 +64,39 @@ class AdapterBindingTests(unittest.TestCase):
         self.assertEqual(input_data, {"session_id": "opaque"})
         self.assertEqual(context.tenant_id, "tenant-a")
         self.assertEqual(context.scopes, frozenset({"browser.page.read"}))
+
+    def test_routes_verified_adapter_through_tool_runtime(self):
+        adapter = BrowserActFake()
+        tools = registry()
+        tools["tools"]["tool.browseract"]["invocations"]["browser.page.inspect"]["input_schema"] = {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["session_id"],
+            "properties": {"session_id": {"type": "string", "minLength": 1}},
+        }
+        handlers = build_adapter_handlers(tools, {"browseract": adapter}, [self.binding])
+        runtime = ToolRuntime(
+            tools,
+            handlers,
+            idempotency_store=InMemoryIdempotencyStore(),
+            audit_sink=lambda event: None,
+        )
+        request = {
+            "schema_version": "1.0",
+            "request_id": "018f47d2-8c3a-7a41-9b10-8a11b12c13d4",
+            "tool_id": "tool.browseract",
+            "invocation_id": "browser.page.inspect",
+            "idempotency_key": "browser:inspect:request-0001",
+            "input": {"session_id": "opaque-session"},
+        }
+        principal = {
+            "tenant_id": "tenant-a",
+            "actor_id": "actor-1",
+            "scopes": {"browser.page.read"},
+        }
+        result = runtime.invoke(request, principal)
+        self.assertEqual(result["result"], {"ok": True})
+        self.assertEqual(adapter.calls[0][0], "browser.page.inspect")
 
     def test_refuses_contract_only_registry_entry(self):
         with self.assertRaises(AdapterContractError):
