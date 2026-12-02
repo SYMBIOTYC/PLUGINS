@@ -123,6 +123,8 @@ Security invariants:
 - Apply origin allowlists, TLS verification, request/response size limits, deadlines, rate limits, and per-session isolation.
 - Browser automation must not silently perform purchases, send messages, publish content, delete data, or change account/security settings. Those actions require the Tool Runtime's consequential-operation approval path.
 
+The machine-readable adapter envelope is `contracts/browseract-operation-v1.schema.json`. It allows only the reviewed BrowserAct operation IDs and opaque session/idempotency handles; it rejects caller-supplied identity, scopes, cookies, authorization values, shell commands, and arbitrary JavaScript. The `input` object is validated again against the operation-specific schema registered in the trusted Tool Runtime. Navigation destinations must be checked against the session's origin policy by the adapter; a schema-valid URL is not authorization.
+
 ## 6. WebMCP page bridge
 
 WebMCP exposes page-owned tools in the browser document. It is not the backend MCP transport.
@@ -153,6 +155,8 @@ Page-provided tool descriptions and results are untrusted data. They cannot gran
 ### Failure semantics
 
 Return structured outcomes such as `WEBMCP_UNAVAILABLE`, `TOOL_NOT_FOUND`, `SCHEMA_INVALID`, `DOCUMENT_CHANGED`, `ORIGIN_NOT_ALLOWED`, `EXECUTION_FAILED`, and `OUTCOME_UNKNOWN`. A page navigation between discovery and execution must invalidate the stale tool binding.
+
+The invocation envelope is `contracts/webmcp-invocation-v1.schema.json`. It accepts only an opaque binding ID, a tool name, an idempotency key, typed input, and an optional opaque approval reference. Origin, tab ID, document generation, schema fingerprint, and principal/scopes are resolved from trusted host-side binding state; the caller cannot override them. The binding ID must be invalidated when the tab navigates, reloads, changes origin, or replaces its document.
 
 ## 7. NVIDIA skills and GPU execution
 
@@ -242,7 +246,7 @@ No production activation until all of the following exist:
 As of this proposal:
 
 - The SYMBIOTYC Tool and Skill Runtime v1 reference cores exist, with explicit trust, approval, idempotency, and audit boundaries.
-- A strict RemoteView command-envelope schema and negative/positive contract tests are now included on the PR branch. The tests are wired into the repository's existing unittest discovery workflow; CI evidence is still pending.
+- Strict RemoteView, BrowserAct, and WebMCP request-envelope schemas and positive/negative contract tests are included on the PR branch. They are wired into the repository's existing unittest discovery workflow; CI evidence is still pending.
 - No RemoteView-specific repository or callable RemoteView connector was identified in the current connected tool inventory.
 - The BrowserAct CLI is not installed in the current execution environment. `uv` is present, but a previous Python 3.12 bootstrap attempt failed at external download/DNS; no browser session was created.
 - The current NVIDIA catalog was checked. No GPU host or NVIDIA product target has been established, so no NVIDIA skill or driver/toolkit installation is authorized or justified.
