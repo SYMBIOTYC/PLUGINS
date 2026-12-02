@@ -160,7 +160,7 @@ Page-provided tool descriptions and results are untrusted data. They cannot gran
 
 Return structured outcomes such as `WEBMCP_UNAVAILABLE`, `TOOL_NOT_FOUND`, `SCHEMA_INVALID`, `DOCUMENT_CHANGED`, `ORIGIN_NOT_ALLOWED`, `EXECUTION_FAILED`, and `OUTCOME_UNKNOWN`. A page navigation between discovery and execution must invalidate the stale tool binding.
 
-The invocation envelope is `contracts/webmcp-invocation-v1.schema.json`. It accepts only an opaque binding ID, a tool name, an idempotency key, typed input, and an optional opaque approval reference. Origin, tab ID, document generation, schema fingerprint, and principal/scopes are resolved from trusted host-side binding state; the caller cannot override them. The binding ID must be invalidated when the tab navigates, reloads, changes origin, or replaces its document.
+The host-side discovery record is `contracts/webmcp-binding-v1.schema.json`; the invocation envelope is `contracts/webmcp-invocation-v1.schema.json`. The binding record captures the opaque binding ID, tab ID, document generation, HTTPS origin, tool name, input-schema fingerprint, and discovery/expiry timestamps. It contains no page instructions or authority claims. The invocation accepts only an opaque binding ID, a tool name, an idempotency key, typed input, and an optional opaque approval reference. Origin, tab ID, document generation, schema fingerprint, and principal/scopes are resolved from trusted host-side binding state; the caller cannot override them. The binding ID must be invalidated when the tab navigates, reloads, changes origin, or replaces its document.
 
 ## 7. NVIDIA skills and GPU execution
 
@@ -252,7 +252,7 @@ No production activation until all of the following exist:
 As of this proposal:
 
 - The SYMBIOTYC Tool and Skill Runtime v1 reference cores exist, with explicit trust, approval, idempotency, and audit boundaries.
-- Strict RemoteView, BrowserAct, and WebMCP request-envelope schemas and positive/negative contract tests are included on the PR branch. The three test modules are wired into the repository's existing unittest discovery workflow; isolated local verification has passed, while GitHub Actions evidence is still pending.
+- Strict RemoteView and BrowserAct request envelopes plus WebMCP binding and invocation envelopes are defined by four JSON Schemas. Four positive/negative test modules are wired into the repository's existing unittest discovery workflow; isolated local verification has passed (38 tests), while GitHub Actions evidence is still pending.
 - No RemoteView-specific repository or callable RemoteView connector was identified in the current connected tool inventory.
 - The BrowserAct CLI is not installed in the current execution environment. `uv` is present, but a previous Python 3.12 bootstrap attempt failed at external download/DNS; no browser session was created.
 - The current NVIDIA catalog was checked. No GPU host or NVIDIA product target has been established, so no NVIDIA skill or driver/toolkit installation is authorized or justified.
