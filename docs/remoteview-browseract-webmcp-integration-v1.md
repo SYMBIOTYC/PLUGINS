@@ -268,3 +268,32 @@ This document is an architecture and verification contract only. It does not cla
 - WebMCP Community Group: https://webmcp.org/
 - Existing SYMBIOTYC Tool Runtime v1: `docs/tool-invocation-runtime-v1.md`
 - Existing SYMBIOTYC Skill Runtime v1: `docs/skill-runtime-v1.md`
+
+
+## 10. Adapter Interface Layer
+
+The reference interfaces live in `runtime/adapter_contracts.py`. They are structural Python Protocols, not executors:
+
+| Capability | Required interface methods |
+|---|---|
+| RemoteView | `get_device_status`, `dispatch_command` |
+| BrowserAct | `execute_browser_operation` |
+| WebMCP | `discover_tools`, `invoke_tool` |
+| NVIDIA Vision | `detect` |
+
+`AdapterContext` is an immutable value containing only trusted tenant ID, actor ID, scopes, and request ID. It intentionally has no fields for cookies, authorization headers, device secrets, browser storage, or transport credentials. Secrets and provider sessions belong in host-controlled secret/session stores and must never be copied into this context.
+
+`validate_adapter(capability, adapter)` checks that the capability is known and that all required methods are callable. It does not instantiate, invoke, connect, install, authenticate, or verify an adapter. A fake adapter passing this structural check is not evidence of a live integration.
+
+The interface layer is deliberately not wired into `ToolRuntime` yet. The host must first map a verified Tool/Invocation pair to a statically configured adapter method, preserve the Tool Runtime's scope/approval/idempotency/audit gates, and bind verification evidence to the exact adapter build and deployment. Contract-only registry entries remain non-callable.
+
+### Adapter implementation gates
+
+Before any adapter can become `verified`:
+
+- RemoteView: prove enrollment, device-key rotation/revocation, lease validation, signature verification, monotonic sequence enforcement, replay rejection, and unknown-outcome reconciliation.
+- BrowserAct: prove isolated sessions, origin and destination allowlists, TLS validation, secret-field exclusion, bounded DOM/screenshot/network output, and consequential-action approvals.
+- WebMCP: prove HTTPS origin + tab + document-generation binding, schema hash matching, stale-binding invalidation after navigation/reload, and no cross-tab authority reuse.
+- NVIDIA Vision: prove supported GPU/runtime preflight, bounded model/input/output sizes, tenant quotas, and an optional capability path that does not gate other adapters.
+
+The interface contract tests use local fakes only. They validate method shape and immutable context boundaries; they do not claim device, browser, page, or GPU connectivity.
