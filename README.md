@@ -37,6 +37,7 @@ The Python Tool and Skill runtimes remain in-process reference cores. The live C
 - [Public Site](https://symbiotyc.github.io/CLOUD/) — target URL; live publication not verified — target URL; live publication not verified
 
 ### Component Documentation
+- [Public Component Catalog — Plugin workflow and runtime sector](https://github.com/SYMBIOTYC/CLOUD/blob/main/docs/component-catalog.md) — verified catalog entry for this repository
 - Sector: Plugin Workflow Hub / Runtime
 - [Canonical sector documentation] (private Cloud Wiki; access-controlled)
 - Component repository: https://github.com/SYMBIOTYC/PLUGINS
