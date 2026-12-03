@@ -85,3 +85,18 @@ This command is read-only. It never applies migrations, creates resources, chang
 
 
 **Evaluator side-effect boundary:** `compute_activation_evaluate` is read-only. A successful evaluation returns a policy decision only; it does not write an activation event or update the durable activation ledger. Deployment events and internal scheduled recovery remain GROUP-owned.
+
+## SYMBIOTYC Cloud — Documentation & Integration
+
+### Canonical Documentation
+- [Public API Wiki](https://github.com/SYMBIOTYC/CLOUD)
+- [Public Site](https://symbiotyc.github.io/CLOUD/)
+
+### Component Documentation
+- [AMPHETAMIN host and source audit](https://github.com/SYMBIOTYC/PLUGINS/blob/main/docs/amphetamin-host-source-audit.md) — public-safe component and deployment evidence
+- [Public component catalog](https://github.com/SYMBIOTYC/CLOUD/blob/main/docs/component-catalog.md)
+
+### Ownership
+- Public plugin runtime and AMPHETAMIN source: this repository
+- Public platform contracts and catalogs: SYMBIOTYC/CLOUD
+- Cross-project inventory: SYMBIOTYC/Ecosystem-Registry
