@@ -61,7 +61,7 @@ function assertPrincipal(principal) {
   ) {
     throw new ToolInvocationError("INVALID_PRINCIPAL", "trusted tenant, actor and scopes are required", 401);
   }
-  return { tenant_id: principal.tenant_id, actor_id: principal.actor_id, scopes: new Set(scopes) };
+  return { kind: typeof principal.kind === "string" ? principal.kind : "unknown", tenant_id: principal.tenant_id, actor_id: principal.actor_id, scopes: new Set(scopes) };
 }
 
 export class ToolRuntime {
@@ -140,6 +140,7 @@ export class ToolRuntime {
       invocation_id: request.invocation_id,
       tenant_id: principal.tenant_id,
       actor_id: principal.actor_id,
+      actor_kind: principal.kind,
       side_effect: sideEffect,
       request_hash: requestHash,
       status
