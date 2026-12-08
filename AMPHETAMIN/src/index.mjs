@@ -32,11 +32,22 @@ function hasRequestId(message) {
   return Object.prototype.hasOwnProperty.call(message, "id");
 }
 
-async function getAccessIdentity(ctx) {
-  if (!ctx?.access || typeof ctx.access.getIdentity !== "function") return null;
+async function getAccessIdentity(ctx, env) {
+  const expectedAudience = env?.AMPHETAMIN_ACCESS_AUD;
+  const expectedClientId = env?.AMPHETAMIN_SERVICE_TOKEN_CLIENT_ID;
+  if (
+    !ctx?.access ||
+    typeof ctx.access.getIdentity !== "function" ||
+    typeof expectedAudience !== "string" || !expectedAudience ||
+    typeof expectedClientId !== "string" || !expectedClientId ||
+    ctx.access.aud !== expectedAudience
+  ) return null;
   try {
     const identity = await ctx.access.getIdentity();
-    return identity && typeof identity.email === "string" && identity.email.length > 0
+    return identity &&
+      identity.service_token_status === true &&
+      typeof identity.service_token_id === "string" &&
+      identity.service_token_id === expectedClientId
       ? identity
       : null;
   } catch {
@@ -57,16 +68,23 @@ async function derivePrincipal(identity, env) {
     error.code = "PROJECT_MAPPING_UNAVAILABLE";
     throw error;
   }
-  const stableSubject = typeof identity.id === "string" && identity.id
-    ? identity.id
-    : identity.email.trim().toLowerCase();
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(stableSubject));
+  const clientId = identity?.service_token_id;
+  if (
+    identity?.service_token_status !== true ||
+    typeof clientId !== "string" ||
+    clientId !== env?.AMPHETAMIN_SERVICE_TOKEN_CLIENT_ID
+  ) {
+    const error = new Error("an allowlisted machine Access identity is required");
+    error.code = "MACHINE_IDENTITY_REQUIRED";
+    throw error;
+  }
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(clientId));
   const actorHash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
   return {
-    kind: "user",
+    kind: "service",
     tenant_id: tenantId,
     project_id: projectId,
-    actor_id: `access:${actorHash}`,
+    actor_id: `service:${actorHash}`,
     scopes: ["compute:read", "compute:jobs:read"]
   };
 }
@@ -76,7 +94,6 @@ async function deriveActivationReadPrincipal(identity, env) {
   return {
     ...principal,
     kind: "service",
-    actor_id: "amphetamin:activation-state-reader",
     scopes: ["compute:activation:read"]
   };
 }
@@ -86,7 +103,6 @@ async function deriveActivationEvaluatePrincipal(identity, env) {
   return {
     ...principal,
     kind: "service",
-    actor_id: "amphetamin:activation-policy-evaluator",
     scopes: ["compute:activation:evaluate"]
   };
 }
@@ -385,7 +401,7 @@ export async function handleRequest(request, env, ctx) {
   if (url.pathname !== "/mcp" && url.pathname !== "/health") {
     return json({ ok: false, error: "not_found" }, 404);
   }
-  const identity = await getAccessIdentity(ctx);
+  const identity = await getAccessIdentity(ctx, env);
   if (!identity) {
     return json({ ok: false, error: "access_authentication_required" }, 401, {
       "www-authenticate": "Bearer"
