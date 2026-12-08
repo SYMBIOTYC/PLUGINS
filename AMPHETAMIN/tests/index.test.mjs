@@ -3,8 +3,20 @@ import assert from "node:assert/strict";
 import worker, { handleRequest, MAX_REQUEST_BYTES } from "../src/index.mjs";
 import { FakeD1 } from "./fake-d1.mjs";
 
-const access = { access: { getIdentity: async () => ({ email: "owner@example.invalid", id: "access-subject-test" }) } };
-const baseEnv = (overrides = {}) => ({ COMPUTE_TENANT_ID: "symbiotyc", COMPUTE_PROJECT_ID: "compute", RUNTIME_DB: new FakeD1(), ...overrides });
+const ACCESS_AUD = "406f05b4c16d920b757e84bdaea69bb79b96260f263de8f1a86c618ebbe8839a";
+const SERVICE_CLIENT_ID = "amphetamin-machine-test.access";
+const access = { access: {
+  aud: ACCESS_AUD,
+  getIdentity: async () => ({ service_token_status: true, service_token_id: SERVICE_CLIENT_ID })
+} };
+const baseEnv = (overrides = {}) => ({
+  COMPUTE_TENANT_ID: "symbiotyc",
+  COMPUTE_PROJECT_ID: "compute",
+  AMPHETAMIN_ACCESS_AUD: ACCESS_AUD,
+  AMPHETAMIN_SERVICE_TOKEN_CLIENT_ID: SERVICE_CLIENT_ID,
+  RUNTIME_DB: new FakeD1(),
+  ...overrides
+});
 function rpc(method, params = {}, id = 1) {
   return new Request("https://amphetamin.example/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id, method, params }) });
 }
@@ -42,7 +54,8 @@ test("executes group.health through Skill Runtime, Tool Runtime, and private GRO
   assert.equal(db.auditEvents.length, 6);
   assert.equal(db.idempotency.size, 2);
   assert.ok(db.auditEvents.every(event => event.tenant_id === "symbiotyc"));
-  assert.ok(db.auditEvents.every(event => !event.metadata_json.includes("owner@example.invalid")));
+  assert.ok(db.auditEvents.every(event => !event.metadata_json.includes(SERVICE_CLIENT_ID)));
+  assert.ok(db.auditEvents.every(event => event.metadata_json.includes('"actor_kind":"service"')));
 });
 test("fails closed when durable runtime database binding is absent", async () => {
   let called = false;
