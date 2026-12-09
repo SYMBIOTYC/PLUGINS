@@ -94,20 +94,36 @@ async function verifyAccessServiceToken(request, ctx, env) {
     ) return null;
 
     const jwksUrl = `https://${teamDomain}/cdn-cgi/access/certs`;
-    const jwksResponse = await fetch(jwksUrl, {
-      method: "GET",
-      headers: { accept: "application/json" },
-      cf: { cacheTtl: 300, cacheEverything: true }
-    });
-    if (!jwksResponse.ok) return null;
-    const jwks = await jwksResponse.json();
-    if (!Array.isArray(jwks?.keys)) return null;
-    const jwk = jwks.keys.find(key =>
+    const loadJwks = async refresh => {
+      const response = await fetch(jwksUrl, {
+        method: "GET",
+        headers: { accept: "application/json" },
+        cf: refresh
+          ? { cacheTtl: 0, cacheEverything: true }
+          : { cacheTtl: 300, cacheEverything: true }
+      });
+      if (!response.ok) return null;
+      const value = await response.json();
+      return Array.isArray(value?.keys) ? value.keys : null;
+    };
+    let keys = await loadJwks(false);
+    if (!keys) return null;
+    let jwk = keys.find(key =>
       key && key.kid === header.kid &&
       (!key.alg || key.alg === "RS256") &&
       (!key.use || key.use === "sig") &&
       key.kty === "RSA"
     );
+    if (!jwk) {
+      keys = await loadJwks(true);
+      if (!keys) return null;
+      jwk = keys.find(key =>
+        key && key.kid === header.kid &&
+        (!key.alg || key.alg === "RS256") &&
+        (!key.use || key.use === "sig") &&
+        key.kty === "RSA"
+      );
+    }
     if (!jwk) return null;
 
     const publicKey = await crypto.subtle.importKey(
