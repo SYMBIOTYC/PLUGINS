@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { handleRequest } from "../src/index.mjs";
 import { FakeD1 } from "./fake-d1.mjs";
 
-const identity = { access: { getIdentity: async () => ({ email: "owner@example.invalid", id: "access-owner-1" }) } };
+const ACCESS_AUD = "406f05b4c16d920b757e84bdaea69bb79b96260f263de8f1a86c618ebbe8839a";
+const SERVICE_CLIENT_ID = "amphetamin-machine-test.access";
+const identity = { access: {
+  aud: ACCESS_AUD,
+  getIdentity: async () => ({ service_token_status: true, service_token_id: SERVICE_CLIENT_ID })
+} };
 const telemetry = {
   backlog: 3,
   ambiguous_tasks: 0,
@@ -20,6 +25,8 @@ const telemetry = {
 const envFor = fetch => ({
   COMPUTE_TENANT_ID: "symbiotyc",
   COMPUTE_PROJECT_ID: "compute",
+  AMPHETAMIN_ACCESS_AUD: ACCESS_AUD,
+  AMPHETAMIN_SERVICE_TOKEN_CLIENT_ID: SERVICE_CLIENT_ID,
   RUNTIME_DB: new FakeD1(),
   GROUP: { fetch }
 });
