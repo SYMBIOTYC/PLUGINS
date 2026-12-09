@@ -1,9 +1,11 @@
-import test from "node:test";
+import test, { beforeEach } from "node:test";
+import { accessHeaders, accessContext, accessEnv, installAccessJwks } from "./access-jwt-fixture.mjs";
+beforeEach(t => installAccessJwks(t));
 import assert from "node:assert/strict";
 import { handleRequest } from "../src/index.mjs";
 import { FakeD1 } from "./fake-d1.mjs";
 
-const identity = { access: { getIdentity: async () => ({ email: "owner@example.invalid", id: "access-owner-1" }) } };
+const identity = accessContext;
 const telemetry = {
   backlog: 3,
   ambiguous_tasks: 0,
@@ -20,12 +22,13 @@ const telemetry = {
 const envFor = fetch => ({
   COMPUTE_TENANT_ID: "symbiotyc",
   COMPUTE_PROJECT_ID: "compute",
+  ...accessEnv,
   RUNTIME_DB: new FakeD1(),
   GROUP: { fetch }
 });
 const rpc = (method, params = {}, id = 51) => new Request("https://amphetamin.example/mcp", {
   method: "POST",
-  headers: { "content-type": "application/json" },
+  headers: { "content-type": "application/json", ...accessHeaders },
   body: JSON.stringify({ jsonrpc: "2.0", id, method, params })
 });
 const decodePrincipal = request => JSON.parse(

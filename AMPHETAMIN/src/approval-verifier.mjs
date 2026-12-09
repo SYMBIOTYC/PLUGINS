@@ -9,7 +9,7 @@ const MAX_RESPONSE_BYTES = 8 * 1024;
 
 function encodePrincipal(principal) {
   const assertion = {
-    kind: "user",
+    kind: principal.kind,
     tenant_id: principal.tenant_id,
     project_id: principal.project_id,
     actor_id: principal.actor_id,
@@ -61,6 +61,7 @@ export function createGroupApprovalVerifier(env, principal) {
       throw new Error("GROUP approval service binding is unavailable");
     }
     if (
+      principal?.kind !== "service" ||
       typeof principal?.tenant_id !== "string" || !principal.tenant_id ||
       typeof principal?.project_id !== "string" || !principal.project_id ||
       typeof principal?.actor_id !== "string" || !principal.actor_id

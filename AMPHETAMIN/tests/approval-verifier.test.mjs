@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { createGroupApprovalVerifier } from "../src/approval-verifier.mjs";
 
 const principal = {
-  kind: "user",
+  kind: "service",
   tenant_id: "symbiotyc",
   project_id: "compute",
-  actor_id: "access:actor-hash",
+  actor_id: "service:actor-hash",
   scopes: ["compute:read", "compute:jobs:read", "compute:jobs:write", "compute:approvals:consume"]
 };
 const claims = {

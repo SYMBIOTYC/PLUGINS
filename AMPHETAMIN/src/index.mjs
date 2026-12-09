@@ -32,15 +32,147 @@ function hasRequestId(message) {
   return Object.prototype.hasOwnProperty.call(message, "id");
 }
 
-async function getAccessIdentity(ctx) {
-  if (!ctx?.access || typeof ctx.access.getIdentity !== "function") return null;
+function decodeBase64Url(value) {
+  if (typeof value !== "string" || !/^[A-Za-z0-9_-]+$/.test(value)) {
+    throw new Error("invalid base64url value");
+  }
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
+  return Uint8Array.from(binary, character => character.charCodeAt(0));
+}
+
+function decodeJwtPart(value) {
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(decodeBase64Url(value)));
+}
+
+function serviceTokenAllowlist(env) {
+  const configured = typeof env?.AMPHETAMIN_SERVICE_TOKEN_CLIENT_IDS === "string"
+    ? env.AMPHETAMIN_SERVICE_TOKEN_CLIENT_IDS
+    : env?.AMPHETAMIN_SERVICE_TOKEN_CLIENT_ID;
+  if (typeof configured !== "string") return [];
+  return configured.split(",").map(value => value.trim()).filter(Boolean);
+}
+
+async function verifyAccessServiceToken(request, ctx, env) {
+  const expectedAudience = env?.AMPHETAMIN_ACCESS_AUD;
+  const teamDomain = env?.AMPHETAMIN_ACCESS_TEAM_DOMAIN;
+  const allowedClientIds = serviceTokenAllowlist(env);
+  if (
+    !ctx?.access ||
+    typeof expectedAudience !== "string" || !expectedAudience ||
+    ctx.access.aud !== expectedAudience ||
+    typeof teamDomain !== "string" ||
+    !/^[a-z0-9-]+\.cloudflareaccess\.com$/i.test(teamDomain) ||
+    allowedClientIds.length === 0
+  ) return null;
+
+  const assertion = request.headers.get("Cf-Access-Jwt-Assertion");
+  if (!assertion || assertion.length > 16384) return null;
+
   try {
-    const identity = await ctx.access.getIdentity();
-    return identity && typeof identity.email === "string" && identity.email.length > 0
-      ? identity
-      : null;
+    const parts = assertion.split(".");
+    if (parts.length !== 3) return null;
+    const [encodedHeader, encodedPayload, encodedSignature] = parts;
+    const header = decodeJwtPart(encodedHeader);
+    const claims = decodeJwtPart(encodedPayload);
+    if (
+      !header || typeof header !== "object" || header.alg !== "RS256" ||
+      typeof header.kid !== "string" || !header.kid ||
+      !claims || typeof claims !== "object" || Array.isArray(claims)
+    ) return null;
+
+    const now = Math.floor(Date.now() / 1000);
+    const issuer = `https://${teamDomain}`;
+    if (
+      claims.iss !== issuer ||
+      !(claims.aud === expectedAudience ||
+        (Array.isArray(claims.aud) && claims.aud.includes(expectedAudience))) ||
+      !Number.isFinite(claims.exp) || claims.exp <= now - 60 ||
+      !Number.isFinite(claims.nbf) || claims.nbf > now + 60 ||
+      typeof claims.common_name !== "string" ||
+      !allowedClientIds.includes(claims.common_name)
+    ) return null;
+
+    const jwksUrl = `https://${teamDomain}/cdn-cgi/access/certs`;
+    const loadJwks = async refresh => {
+      const response = await fetch(jwksUrl, {
+        method: "GET",
+        headers: { accept: "application/json" },
+        cf: refresh
+          ? { cacheTtl: 0, cacheEverything: true }
+          : { cacheTtl: 300, cacheEverything: true }
+      });
+      if (!response.ok) return null;
+      const value = await response.json();
+      return Array.isArray(value?.keys) ? value.keys : null;
+    };
+    let keys = await loadJwks(false);
+    if (!keys) return null;
+    let jwk = keys.find(key =>
+      key && key.kid === header.kid &&
+      (!key.alg || key.alg === "RS256") &&
+      (!key.use || key.use === "sig") &&
+      key.kty === "RSA"
+    );
+    if (!jwk) {
+      keys = await loadJwks(true);
+      if (!keys) return null;
+      jwk = keys.find(key =>
+        key && key.kid === header.kid &&
+        (!key.alg || key.alg === "RS256") &&
+        (!key.use || key.use === "sig") &&
+        key.kty === "RSA"
+      );
+    }
+    if (!jwk) return null;
+
+    const publicKey = await crypto.subtle.importKey(
+      "jwk",
+      jwk,
+      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+      false,
+      ["verify"]
+    );
+    const validSignature = await crypto.subtle.verify(
+      { name: "RSASSA-PKCS1-v1_5" },
+      publicKey,
+      decodeBase64Url(encodedSignature),
+      new TextEncoder().encode(`${encodedHeader}.${encodedPayload}`)
+    );
+    return validSignature ? claims : null;
   } catch {
     return null;
+  }
+}
+
+async function auditAuthenticationDenial(request, env) {
+  if (!env?.RUNTIME_DB || typeof env.RUNTIME_DB.prepare !== "function") return false;
+  const requestId = crypto.randomUUID();
+  const requestPath = new URL(request.url).pathname;
+  const digest = new Uint8Array(await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`${request.method}:${requestPath}`)
+  ));
+  const requestHash = Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+  const event = {
+    event_type: "access.authentication",
+    request_id: requestId,
+    tenant_id: typeof env.COMPUTE_TENANT_ID === "string" && env.COMPUTE_TENANT_ID
+      ? env.COMPUTE_TENANT_ID
+      : "unresolved",
+    actor_id: "unauthenticated",
+    request_hash: requestHash,
+    status: "denied",
+    actor_kind: "anonymous",
+    reason: "access_authentication_required",
+    method: request.method,
+    path: requestPath
+  };
+  try {
+    await new D1AuditSink(env.RUNTIME_DB).append(event);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -57,16 +189,22 @@ async function derivePrincipal(identity, env) {
     error.code = "PROJECT_MAPPING_UNAVAILABLE";
     throw error;
   }
-  const stableSubject = typeof identity.id === "string" && identity.id
-    ? identity.id
-    : identity.email.trim().toLowerCase();
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(stableSubject));
+  const clientId = identity?.common_name;
+  if (
+    typeof clientId !== "string" ||
+    !serviceTokenAllowlist(env).includes(clientId)
+  ) {
+    const error = new Error("an allowlisted machine Access identity is required");
+    error.code = "MACHINE_IDENTITY_REQUIRED";
+    throw error;
+  }
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(clientId));
   const actorHash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
   return {
-    kind: "user",
+    kind: "service",
     tenant_id: tenantId,
     project_id: projectId,
-    actor_id: `access:${actorHash}`,
+    actor_id: `service:${actorHash}`,
     scopes: ["compute:read", "compute:jobs:read"]
   };
 }
@@ -76,7 +214,6 @@ async function deriveActivationReadPrincipal(identity, env) {
   return {
     ...principal,
     kind: "service",
-    actor_id: "amphetamin:activation-state-reader",
     scopes: ["compute:activation:read"]
   };
 }
@@ -86,7 +223,6 @@ async function deriveActivationEvaluatePrincipal(identity, env) {
   return {
     ...principal,
     kind: "service",
-    actor_id: "amphetamin:activation-policy-evaluator",
     scopes: ["compute:activation:evaluate"]
   };
 }
@@ -385,8 +521,9 @@ export async function handleRequest(request, env, ctx) {
   if (url.pathname !== "/mcp" && url.pathname !== "/health") {
     return json({ ok: false, error: "not_found" }, 404);
   }
-  const identity = await getAccessIdentity(ctx);
+  const identity = await verifyAccessServiceToken(request, ctx, env);
   if (!identity) {
+    await auditAuthenticationDenial(request, env);
     return json({ ok: false, error: "access_authentication_required" }, 401, {
       "www-authenticate": "Bearer"
     });

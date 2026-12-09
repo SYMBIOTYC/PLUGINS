@@ -1,19 +1,22 @@
-import test from "node:test";
+import test, { beforeEach } from "node:test";
+import { accessHeaders, accessContext, accessEnv, installAccessJwks } from "./access-jwt-fixture.mjs";
+beforeEach(t => installAccessJwks(t));
 import assert from "node:assert/strict";
 import { handleRequest } from "../src/index.mjs";
 import { FakeD1 } from "./fake-d1.mjs";
 
-const identity = { access: { getIdentity: async () => ({ email: "owner@example.invalid", id: "access-owner-1" }) } };
+const identity = accessContext;
 const JOB_ID = "2b8c2d6f-2f1d-4e8c-9d1c-9a8f3e5b7c10";
 const envFor = (fetch) => ({
   COMPUTE_TENANT_ID: "symbiotyc",
   COMPUTE_PROJECT_ID: "compute",
+  ...accessEnv,
   RUNTIME_DB: new FakeD1(),
   GROUP: { fetch }
 });
 const rpc = (method, params = {}, id = 31) => new Request("https://amphetamin.example/mcp", {
   method: "POST",
-  headers: { "content-type": "application/json" },
+  headers: { "content-type": "application/json", ...accessHeaders },
   body: JSON.stringify({ jsonrpc: "2.0", id, method, params })
 });
 const decodePrincipal = request => {
@@ -57,7 +60,7 @@ test("compute_capabilities uses server-derived owner/project identity over the p
   const principal = decodePrincipal(captured);
   assert.equal(payload.result.isError, false);
   assert.equal(captured.headers.get("x-symbiotyc-caller"), "amphetamin");
-  assert.equal(principal.kind, "user");
+  assert.equal(principal.kind, "service");
   assert.equal(principal.tenant_id, "symbiotyc");
   assert.equal(principal.project_id, "compute");
   assert.deepEqual(principal.scopes, ["compute:read", "compute:jobs:read"]);

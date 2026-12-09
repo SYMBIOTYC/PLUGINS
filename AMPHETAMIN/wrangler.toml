@@ -8,6 +8,8 @@ preview_urls = false
 COMPUTE_TENANT_ID = "symbiotyc"
 COMPUTE_PROJECT_ID = "compute"
 MCP_ALLOWED_ORIGINS = "https://chatgpt.com,https://chat.openai.com"
+AMPHETAMIN_ACCESS_TEAM_DOMAIN = "falling-mountain-3235.cloudflareaccess.com"
+AMPHETAMIN_ACCESS_AUD = "406f05b4c16d920b757e84bdaea69bb79b96260f263de8f1a86c618ebbe8839a"
 
 # Public hostname is protected by a Worker-level Cloudflare Access policy.
 # No route, custom domain, API token, or public GROUP endpoint is configured.

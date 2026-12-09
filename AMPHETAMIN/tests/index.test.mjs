@@ -1,12 +1,21 @@
-import test from "node:test";
+import test, { beforeEach } from "node:test";
+import { accessHeaders, accessContext, accessEnv, installAccessJwks } from "./access-jwt-fixture.mjs";
+beforeEach(t => installAccessJwks(t));
 import assert from "node:assert/strict";
 import worker, { handleRequest, MAX_REQUEST_BYTES } from "../src/index.mjs";
 import { FakeD1 } from "./fake-d1.mjs";
 
-const access = { access: { getIdentity: async () => ({ email: "owner@example.invalid", id: "access-subject-test" }) } };
-const baseEnv = (overrides = {}) => ({ COMPUTE_TENANT_ID: "symbiotyc", COMPUTE_PROJECT_ID: "compute", RUNTIME_DB: new FakeD1(), ...overrides });
+const access = accessContext;
+const SERVICE_CLIENT_ID = accessEnv.AMPHETAMIN_SERVICE_TOKEN_CLIENT_ID;
+const baseEnv = (overrides = {}) => ({
+  COMPUTE_TENANT_ID: "symbiotyc",
+  COMPUTE_PROJECT_ID: "compute",
+  ...accessEnv,
+  RUNTIME_DB: new FakeD1(),
+  ...overrides
+});
 function rpc(method, params = {}, id = 1) {
-  return new Request("https://amphetamin.example/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id, method, params }) });
+  return new Request("https://amphetamin.example/mcp", { method: "POST", headers: { "content-type": "application/json", ...accessHeaders }, body: JSON.stringify({ jsonrpc: "2.0", id, method, params }) });
 }
 
 test("rejects requests without Cloudflare Access identity", async () => {
@@ -30,7 +39,7 @@ test("advertises only verified read-only tools", async () => {
 test("executes group.health through Skill Runtime, Tool Runtime, and private GROUP binding", async () => {
   const db = new FakeD1();
   let called = false;
-  const env = { COMPUTE_TENANT_ID: "symbiotyc", COMPUTE_PROJECT_ID: "compute", RUNTIME_DB: db, GROUP: { fetch: async request => {
+  const env = { ...baseEnv({ RUNTIME_DB: db }), GROUP: { fetch: async request => {
     called = true;
     assert.equal(new URL(request.url).pathname, "/health");
     return Response.json({ status: "ok", service: "symbiotyc-group-control-plane", protocol: "symbiotyc.compute.v1", dispatch_enabled: false });
@@ -42,17 +51,24 @@ test("executes group.health through Skill Runtime, Tool Runtime, and private GRO
   assert.equal(db.auditEvents.length, 6);
   assert.equal(db.idempotency.size, 2);
   assert.ok(db.auditEvents.every(event => event.tenant_id === "symbiotyc"));
-  assert.ok(db.auditEvents.every(event => !event.metadata_json.includes("owner@example.invalid")));
+  assert.ok(db.auditEvents.every(event => !event.metadata_json.includes(SERVICE_CLIENT_ID)));
+  assert.ok(db.auditEvents.filter(event => event.event_type === "tool.invocation").every(event => event.metadata_json.includes('"actor_kind":"service"')));
+  const skillAudits = db.auditEvents.filter(event => event.event_type === "skill.run");
+  assert.equal(skillAudits.length, 3, "expected requested, started, and succeeded Skill Runtime audit events");
+  assert.ok(
+    skillAudits.every(event => JSON.parse(event.metadata_json).actor_kind === "service"),
+    `Skill Runtime audit metadata must preserve the service principal kind: ${JSON.stringify(skillAudits.map(event => JSON.parse(event.metadata_json)))}`
+  );
 });
 test("fails closed when durable runtime database binding is absent", async () => {
   let called = false;
-  const payload = await (await handleRequest(rpc("tools/call", { name: "group.health", arguments: {} }), { COMPUTE_TENANT_ID: "symbiotyc", COMPUTE_PROJECT_ID: "compute", GROUP: { fetch: async () => { called = true; throw new Error("must not run"); } } }, access)).json();
+  const payload = await (await handleRequest(rpc("tools/call", { name: "group.health", arguments: {} }), baseEnv({ RUNTIME_DB: undefined, GROUP: { fetch: async () => { called = true; throw new Error("must not run"); } } }), access)).json();
   assert.equal(called, false);
   assert.equal(payload.result.isError, true);
   assert.match(payload.result.content[0].text, /RUNTIME_EXECUTION_FAILED/);
 });
 test("fails closed when the tenant mapping is missing", async () => {
-  const payload = await (await handleRequest(rpc("tools/call", { name: "group.health", arguments: {} }), { RUNTIME_DB: new FakeD1(), GROUP: { fetch: async () => { throw new Error("must not run"); } } }, access)).json();
+  const payload = await (await handleRequest(rpc("tools/call", { name: "group.health", arguments: {} }), baseEnv({ COMPUTE_TENANT_ID: undefined, GROUP: { fetch: async () => { throw new Error("must not run"); } } }), access)).json();
   assert.equal(payload.result.isError, true);
   assert.match(payload.result.content[0].text, /TENANT_MAPPING_UNAVAILABLE/);
 });
@@ -66,11 +82,11 @@ test("does not execute unknown tools", async () => {
   assert.equal(payload.error.code, -32602);
 });
 test("rejects oversized request bodies before parsing", async () => {
-  const request = new Request("https://amphetamin.example/mcp", { method: "POST", headers: { "content-type": "application/json", "content-length": String(MAX_REQUEST_BYTES + 1) }, body: "{}" });
+  const request = new Request("https://amphetamin.example/mcp", { method: "POST", headers: { "content-type": "application/json", ...accessHeaders, "content-length": String(MAX_REQUEST_BYTES + 1) }, body: "{}" });
   assert.equal((await handleRequest(request, baseEnv(), access)).status, 413);
 });
 test("acknowledges MCP notifications without a response body", async () => {
-  const request = new Request("https://amphetamin.example/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) });
+  const request = new Request("https://amphetamin.example/mcp", { method: "POST", headers: { "content-type": "application/json", ...accessHeaders }, body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) });
   const response = await handleRequest(request, baseEnv(), access);
   assert.equal(response.status, 202);
   assert.equal(await response.text(), "");
@@ -81,7 +97,7 @@ test("exports a Cloudflare Worker fetch handler", () => assert.equal(typeof work
 test("rejects browser-originated MCP requests when no origin allowlist is configured", async () => {
   const request = new Request("https://amphetamin.example/mcp", {
     method: "POST",
-    headers: { "content-type": "application/json", origin: "https://chatgpt.com" },
+    headers: { "content-type": "application/json", ...accessHeaders, origin: "https://chatgpt.com" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} })
   });
   const response = await handleRequest(request, baseEnv(), access);
@@ -91,7 +107,7 @@ test("rejects browser-originated MCP requests when no origin allowlist is config
 test("accepts an exact HTTPS origin from the configured allowlist", async () => {
   const request = new Request("https://amphetamin.example/mcp", {
     method: "POST",
-    headers: { "content-type": "application/json", origin: "https://chatgpt.com" },
+    headers: { "content-type": "application/json", ...accessHeaders, origin: "https://chatgpt.com" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} })
   });
   const response = await handleRequest(request, baseEnv({
