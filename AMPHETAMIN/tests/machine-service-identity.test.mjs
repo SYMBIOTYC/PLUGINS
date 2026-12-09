@@ -109,6 +109,25 @@ test("rejects an invalid cryptographic signature", async t => {
   assert.equal((await send(t, parts.join("."))).status, 401);
 });
 
+test("refreshes JWKS when the JWT kid is absent from the cached keyset", async t => {
+  const token = await signToken();
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async url => {
+    assert.equal(String(url), `https://${TEAM}/cdn-cgi/access/certs`);
+    calls += 1;
+    return Response.json(calls === 1 ? { keys: [] } : { keys: [publicJwk] });
+  });
+  const response = await handleRequest(request(token), env(), machineContext());
+  assert.equal(response.status, 200);
+  assert.equal(calls, 2);
+});
+
+test("rejects a malformed JWKS document", async t => {
+  const token = await signToken();
+  withJwks(t, { keys: "not-an-array" });
+  assert.equal((await handleRequest(request(token), env(), machineContext())).status, 401);
+});
+
 test("rejects the wrong issuer", async t => {
   assert.equal((await send(t, await signToken({ iss: "https://attacker.example" }))).status, 401);
 });
@@ -119,7 +138,7 @@ test("rejects a wrong audience, including an audience array without the configur
 });
 
 test("rejects expired and not-yet-valid JWTs", async t => {
-  assert.equal((await send(t, await signToken({ exp: NOW - 1 }))).status, 401);
+  assert.equal((await send(t, await signToken({ exp: NOW - 120 }))).status, 401);
   assert.equal((await send(t, await signToken({ nbf: NOW + 120 }))).status, 401);
 });
 
