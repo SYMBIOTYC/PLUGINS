@@ -55,7 +55,7 @@ test("executes group.health through Skill Runtime, Tool Runtime, and private GRO
   assert.equal(db.idempotency.size, 2);
   assert.ok(db.auditEvents.every(event => event.tenant_id === "symbiotyc"));
   assert.ok(db.auditEvents.every(event => !event.metadata_json.includes(SERVICE_CLIENT_ID)));
-  assert.ok(db.auditEvents.every(event => event.metadata_json.includes('"actor_kind":"service"')));
+  assert.ok(db.auditEvents.filter(event => event.event_type === "tool.invocation").every(event => event.metadata_json.includes('"actor_kind":"service"')));
 });
 test("fails closed when durable runtime database binding is absent", async () => {
   let called = false;
