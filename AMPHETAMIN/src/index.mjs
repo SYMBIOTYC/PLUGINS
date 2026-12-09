@@ -62,7 +62,7 @@ async function verifyAccessServiceToken(request, ctx, env) {
     typeof expectedAudience !== "string" || !expectedAudience ||
     ctx.access.aud !== expectedAudience ||
     typeof teamDomain !== "string" ||
-    !/^[a-z0-9-]+\\.cloudflareaccess\\.com$/i.test(teamDomain) ||
+    !/^[a-z0-9-]+\.cloudflareaccess\.com$/i.test(teamDomain) ||
     allowedClientIds.length === 0
   ) return null;
 
