@@ -145,6 +145,40 @@ async function verifyAccessServiceToken(request, ctx, env) {
   }
 }
 
+async function auditAuthenticationDenial(request, env) {
+  if (!env?.RUNTIME_DB || typeof env.RUNTIME_DB.prepare !== "function") return false;
+  const requestId = crypto.randomUUID();
+  const requestPath = new URL(request.url).pathname;
+  const digest = new Uint8Array(await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`${request.method}:${requestPath}`)
+  ));
+  const requestHash = Array.from(digest, byte => byte.toString(16).padStart(2, "0")).join("");
+  const event = {
+    event_type: "access.authentication",
+    request_id: requestId,
+    tenant_id: typeof env.COMPUTE_TENANT_ID === "string" && env.COMPUTE_TENANT_ID
+      ? env.COMPUTE_TENANT_ID
+      : "unresolved",
+    actor_id: "unauthenticated",
+    request_hash: requestHash,
+    status: "denied",
+    metadata: {
+      event_type: "access.authentication",
+      actor_kind: "anonymous",
+      reason: "access_authentication_required",
+      method: request.method,
+      path: requestPath
+    }
+  };
+  try {
+    await new D1AuditSink(env.RUNTIME_DB).append(event);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function derivePrincipal(identity, env) {
   const tenantId = env?.COMPUTE_TENANT_ID;
   if (typeof tenantId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(tenantId)) {
@@ -492,6 +526,7 @@ export async function handleRequest(request, env, ctx) {
   }
   const identity = await verifyAccessServiceToken(request, ctx, env);
   if (!identity) {
+    await auditAuthenticationDenial(request, env);
     return json({ ok: false, error: "access_authentication_required" }, 401, {
       "www-authenticate": "Bearer"
     });
