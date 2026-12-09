@@ -56,6 +56,12 @@ test("executes group.health through Skill Runtime, Tool Runtime, and private GRO
   assert.ok(db.auditEvents.every(event => event.tenant_id === "symbiotyc"));
   assert.ok(db.auditEvents.every(event => !event.metadata_json.includes(SERVICE_CLIENT_ID)));
   assert.ok(db.auditEvents.filter(event => event.event_type === "tool.invocation").every(event => event.metadata_json.includes('"actor_kind":"service"')));
+  const skillAudits = db.auditEvents.filter(event => event.event_type === "skill.run");
+  assert.equal(skillAudits.length, 4, "expected all Skill Runtime lifecycle audit events");
+  assert.ok(
+    skillAudits.every(event => JSON.parse(event.metadata_json).actor_kind === "service"),
+    `Skill Runtime audit metadata must preserve the service principal kind: ${JSON.stringify(skillAudits.map(event => JSON.parse(event.metadata_json)))}`
+  );
 });
 test("fails closed when durable runtime database binding is absent", async () => {
   let called = false;
