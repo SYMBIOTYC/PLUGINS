@@ -1,24 +1,20 @@
-import test from "node:test";
+import test, { beforeEach } from "node:test";
+import { accessHeaders, accessContext, accessEnv, installAccessJwks } from "./access-jwt-fixture.mjs";
+beforeEach(t => installAccessJwks(t));
 import assert from "node:assert/strict";
 import worker, { handleRequest, MAX_REQUEST_BYTES } from "../src/index.mjs";
 import { FakeD1 } from "./fake-d1.mjs";
 
-const ACCESS_AUD = "406f05b4c16d920b757e84bdaea69bb79b96260f263de8f1a86c618ebbe8839a";
-const SERVICE_CLIENT_ID = "amphetamin-machine-test.access";
-const access = { access: {
-  aud: ACCESS_AUD,
-  getIdentity: async () => ({ service_token_status: true, service_token_id: SERVICE_CLIENT_ID })
-} };
+const access = accessContext;
 const baseEnv = (overrides = {}) => ({
   COMPUTE_TENANT_ID: "symbiotyc",
   COMPUTE_PROJECT_ID: "compute",
-  AMPHETAMIN_ACCESS_AUD: ACCESS_AUD,
-  AMPHETAMIN_SERVICE_TOKEN_CLIENT_ID: SERVICE_CLIENT_ID,
+  ...accessEnv,
   RUNTIME_DB: new FakeD1(),
   ...overrides
 });
 function rpc(method, params = {}, id = 1) {
-  return new Request("https://amphetamin.example/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id, method, params }) });
+  return new Request("https://amphetamin.example/mcp", { method: "POST", headers: { "content-type": "application/json", ...accessHeaders }, body: JSON.stringify({ jsonrpc: "2.0", id, method, params }) });
 }
 
 test("rejects requests without Cloudflare Access identity", async () => {
@@ -85,7 +81,7 @@ test("does not execute unknown tools", async () => {
   assert.equal(payload.error.code, -32602);
 });
 test("rejects oversized request bodies before parsing", async () => {
-  const request = new Request("https://amphetamin.example/mcp", { method: "POST", headers: { "content-type": "application/json", "content-length": String(MAX_REQUEST_BYTES + 1) }, body: "{}" });
+  const request = new Request("https://amphetamin.example/mcp", { method: "POST", headers: { "content-type": "application/json", ...accessHeaders, "content-length": String(MAX_REQUEST_BYTES + 1) }, body: "{}" });
   assert.equal((await handleRequest(request, baseEnv(), access)).status, 413);
 });
 test("acknowledges MCP notifications without a response body", async () => {
@@ -100,7 +96,7 @@ test("exports a Cloudflare Worker fetch handler", () => assert.equal(typeof work
 test("rejects browser-originated MCP requests when no origin allowlist is configured", async () => {
   const request = new Request("https://amphetamin.example/mcp", {
     method: "POST",
-    headers: { "content-type": "application/json", origin: "https://chatgpt.com" },
+    headers: { "content-type": "application/json", ...accessHeaders, origin: "https://chatgpt.com" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} })
   });
   const response = await handleRequest(request, baseEnv(), access);
