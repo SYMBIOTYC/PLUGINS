@@ -42,7 +42,7 @@ test("advertises only verified read-only tools", async () => {
 test("executes group.health through Skill Runtime, Tool Runtime, and private GROUP binding", async () => {
   const db = new FakeD1();
   let called = false;
-  const env = { COMPUTE_TENANT_ID: "symbiotyc", COMPUTE_PROJECT_ID: "compute", RUNTIME_DB: db, GROUP: { fetch: async request => {
+  const env = { ...baseEnv({ RUNTIME_DB: db }), GROUP: { fetch: async request => {
     called = true;
     assert.equal(new URL(request.url).pathname, "/health");
     return Response.json({ status: "ok", service: "symbiotyc-group-control-plane", protocol: "symbiotyc.compute.v1", dispatch_enabled: false });
@@ -59,13 +59,13 @@ test("executes group.health through Skill Runtime, Tool Runtime, and private GRO
 });
 test("fails closed when durable runtime database binding is absent", async () => {
   let called = false;
-  const payload = await (await handleRequest(rpc("tools/call", { name: "group.health", arguments: {} }), { COMPUTE_TENANT_ID: "symbiotyc", COMPUTE_PROJECT_ID: "compute", GROUP: { fetch: async () => { called = true; throw new Error("must not run"); } } }, access)).json();
+  const payload = await (await handleRequest(rpc("tools/call", { name: "group.health", arguments: {} }), baseEnv({ RUNTIME_DB: undefined, GROUP: { fetch: async () => { called = true; throw new Error("must not run"); } } }), access)).json();
   assert.equal(called, false);
   assert.equal(payload.result.isError, true);
   assert.match(payload.result.content[0].text, /RUNTIME_EXECUTION_FAILED/);
 });
 test("fails closed when the tenant mapping is missing", async () => {
-  const payload = await (await handleRequest(rpc("tools/call", { name: "group.health", arguments: {} }), { RUNTIME_DB: new FakeD1(), GROUP: { fetch: async () => { throw new Error("must not run"); } } }, access)).json();
+  const payload = await (await handleRequest(rpc("tools/call", { name: "group.health", arguments: {} }), baseEnv({ COMPUTE_TENANT_ID: undefined, GROUP: { fetch: async () => { throw new Error("must not run"); } } }), access)).json();
   assert.equal(payload.result.isError, true);
   assert.match(payload.result.content[0].text, /TENANT_MAPPING_UNAVAILABLE/);
 });
