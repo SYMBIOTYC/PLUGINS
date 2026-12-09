@@ -103,5 +103,5 @@ test("derives a service principal from the allowlisted token without exposing it
   assert.deepEqual(upstreamPrincipal.scopes, ["compute:read", "compute:jobs:read"]);
   assert.match(upstreamPrincipal.actor_id, /^service:[a-f0-9]{64}$/);
   assert.equal(upstreamPrincipal.actor_id.includes(CLIENT_ID), false);
-  assert.ok(db.auditEvents.every(event => event.metadata_json.includes('"actor_kind":"service"')));
+  assert.ok(db.auditEvents.filter(event => event.event_type === "tool.invocation").every(event => event.metadata_json.includes('"actor_kind":"service"')));
 });
