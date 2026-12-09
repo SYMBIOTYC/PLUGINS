@@ -163,13 +163,10 @@ async function auditAuthenticationDenial(request, env) {
     actor_id: "unauthenticated",
     request_hash: requestHash,
     status: "denied",
-    metadata: {
-      event_type: "access.authentication",
-      actor_kind: "anonymous",
-      reason: "access_authentication_required",
-      method: request.method,
-      path: requestPath
-    }
+    actor_kind: "anonymous",
+    reason: "access_authentication_required",
+    method: request.method,
+    path: requestPath
   };
   try {
     await new D1AuditSink(env.RUNTIME_DB).append(event);
