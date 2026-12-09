@@ -103,5 +103,12 @@ test("derives a service principal from the allowlisted token without exposing it
   assert.deepEqual(upstreamPrincipal.scopes, ["compute:read", "compute:jobs:read"]);
   assert.match(upstreamPrincipal.actor_id, /^service:[a-f0-9]{64}$/);
   assert.equal(upstreamPrincipal.actor_id.includes(CLIENT_ID), false);
-  assert.ok(db.auditEvents.filter(event => event.event_type === "tool.invocation").every(event => event.metadata_json.includes('"actor_kind":"service"')));
+  const invocationAudits = db.auditEvents.filter(event => event.event_type === "tool.invocation");
+  assert.ok(invocationAudits.length > 0, "expected durable Tool Runtime audit events");
+  const auditMetadata = invocationAudits.map(event => JSON.parse(event.metadata_json));
+  assert.deepEqual(
+    auditMetadata.map(event => event.actor_kind),
+    auditMetadata.map(() => "service"),
+    `Tool audit metadata must preserve the service principal kind: ${JSON.stringify(auditMetadata)}`
+  );
 });
