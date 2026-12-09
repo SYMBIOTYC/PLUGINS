@@ -194,6 +194,7 @@ export class SkillRuntime {
       skill_id: request.skill_id,
       tenant_id: principal.tenant_id,
       actor_id: principal.actor_id,
+      actor_kind: principal.kind,
       request_hash: requestHash,
       step_count: steps.length,
       status
