@@ -46,6 +46,25 @@ test("rejects human Access identities even when an email is present", async () =
   assert.equal((await handleRequest(request(), env(), human)).status, 401);
 });
 
+test("rejects service-token-shaped identities unless service_token_status is exactly true", async () => {
+  const falseStatus = machineContext({ service_token_status: false });
+  const missingStatus = machineContext({ service_token_status: undefined });
+  assert.equal((await handleRequest(request(), env(), falseStatus)).status, 401);
+  assert.equal((await handleRequest(request(), env(), missingStatus)).status, 401);
+});
+
+test("rejects a service-token identity without the exact allowlisted service_token_id", async () => {
+  const missingId = machineContext({ service_token_id: undefined });
+  const emptyId = machineContext({ service_token_id: "" });
+  assert.equal((await handleRequest(request(), env(), missingId)).status, 401);
+  assert.equal((await handleRequest(request(), env(), emptyId)).status, 401);
+});
+
+test("fails closed when Cloudflare identity lookup throws", async () => {
+  const unavailable = { access: { aud: AUD, getIdentity: async () => { throw new Error("identity unavailable"); } } };
+  assert.equal((await handleRequest(request(), env(), unavailable)).status, 401);
+});
+
 test("rejects a service token that is not explicitly allowlisted by Client ID", async () => {
   const context = machineContext({ service_token_id: "unapproved.access" });
   assert.equal((await handleRequest(request(), env(), context)).status, 401);
