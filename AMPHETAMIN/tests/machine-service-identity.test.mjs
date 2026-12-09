@@ -162,6 +162,23 @@ test("fails closed when Cloudflare Access context or audience configuration is a
   assert.equal((await send(t, token, { env: { AMPHETAMIN_ACCESS_AUD: undefined } })).status, 401);
 });
 
+test("supports an explicit comma-separated service-token Client ID allowlist", async t => {
+  const token = await signToken();
+  const response = await send(t, token, {
+    env: {
+      AMPHETAMIN_SERVICE_TOKEN_CLIENT_ID: undefined,
+      AMPHETAMIN_SERVICE_TOKEN_CLIENT_IDS: ` ${CLIENT_ID}, another-machine.access `
+    }
+  });
+  assert.equal(response.status, 200);
+});
+
+test("fails closed when the service-token allowlist or team-domain configuration is absent", async t => {
+  const token = await signToken();
+  assert.equal((await send(t, token, { env: { AMPHETAMIN_SERVICE_TOKEN_CLIENT_ID: undefined } })).status, 401);
+  assert.equal((await send(t, token, { env: { AMPHETAMIN_ACCESS_TEAM_DOMAIN: undefined } })).status, 401);
+});
+
 test("derives a service principal from the signed common_name without exposing the Client ID", async t => {
   const db = new FakeD1();
   let upstreamPrincipal;
