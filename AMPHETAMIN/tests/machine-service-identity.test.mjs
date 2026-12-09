@@ -54,7 +54,10 @@ async function signToken(claims = {}, options = {}) {
   );
   return `${input}.${Buffer.from(signature).toString("base64url")}`;
 }
+const mockedContexts = new WeakSet();
 function withJwks(t, jwks = { keys: [publicJwk] }, status = 200) {
+  if (mockedContexts.has(t)) return;
+  mockedContexts.add(t);
   t.mock.method(globalThis, "fetch", async url => {
     assert.equal(String(url), `https://${TEAM}/cdn-cgi/access/certs`);
     return Response.json(jwks, { status });
