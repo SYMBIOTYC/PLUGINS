@@ -35,7 +35,7 @@ function assertPrincipal(principal) {
   ) {
     throw new ToolInvocationError("INVALID_PRINCIPAL", "trusted tenant, actor and scopes are required", 401);
   }
-  return { tenant_id: principal.tenant_id, actor_id: principal.actor_id, scopes: principal.scopes };
+  return { kind: typeof principal.kind === "string" ? principal.kind : "unknown", tenant_id: principal.tenant_id, actor_id: principal.actor_id, scopes: principal.scopes };
 }
 
 function validateMappingPath(path, previousStepIds, allowAnyStep = false) {
