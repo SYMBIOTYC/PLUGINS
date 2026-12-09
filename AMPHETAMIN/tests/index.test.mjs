@@ -107,7 +107,7 @@ test("rejects browser-originated MCP requests when no origin allowlist is config
 test("accepts an exact HTTPS origin from the configured allowlist", async () => {
   const request = new Request("https://amphetamin.example/mcp", {
     method: "POST",
-    headers: { "content-type": "application/json", origin: "https://chatgpt.com" },
+    headers: { "content-type": "application/json", ...accessHeaders, origin: "https://chatgpt.com" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} })
   });
   const response = await handleRequest(request, baseEnv({
