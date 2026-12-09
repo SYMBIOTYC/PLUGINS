@@ -68,6 +68,28 @@ async function send(t, token, overrides = {}, context = machineContext()) {
   return handleRequest(request(token), env(overrides.env), context);
 }
 
+test("audits rejected Access authentication at ingress without recording the assertion", async t => {
+  const db = new FakeD1();
+  const assertion = await signToken({ common_name: OTHER_CLIENT_ID });
+  withJwks(t);
+  const response = await handleRequest(
+    request(assertion),
+    env({ RUNTIME_DB: db }),
+    machineContext()
+  );
+  assert.equal(response.status, 401);
+  assert.equal(db.auditEvents.length, 1);
+  const [event] = db.auditEvents;
+  assert.equal(event.event_type, "access.authentication");
+  assert.equal(event.status, "denied");
+  assert.equal(event.actor_id, "unauthenticated");
+  assert.equal(event.tenant_id, "symbiotyc");
+  const metadata = JSON.parse(event.metadata_json);
+  assert.equal(metadata.actor_kind, "anonymous");
+  assert.equal(metadata.reason, "access_authentication_required");
+  assert.equal(JSON.stringify(metadata).includes(assertion), false);
+});
+
 test("accepts a valid Cloudflare RS256 service-token JWT verified against JWKS", async t => {
   const token = await signToken();
   const response = await send(t, token);
