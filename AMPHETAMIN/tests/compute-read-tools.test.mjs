@@ -1,26 +1,22 @@
-import test from "node:test";
+import test, { beforeEach } from "node:test";
+import { accessHeaders, accessContext, accessEnv, installAccessJwks } from "./access-jwt-fixture.mjs";
+beforeEach(t => installAccessJwks(t));
 import assert from "node:assert/strict";
 import { handleRequest } from "../src/index.mjs";
 import { FakeD1 } from "./fake-d1.mjs";
 
-const ACCESS_AUD = "406f05b4c16d920b757e84bdaea69bb79b96260f263de8f1a86c618ebbe8839a";
-const SERVICE_CLIENT_ID = "amphetamin-machine-test.access";
-const identity = { access: {
-  aud: ACCESS_AUD,
-  getIdentity: async () => ({ service_token_status: true, service_token_id: SERVICE_CLIENT_ID })
-} };
+const identity = accessContext;
 const JOB_ID = "2b8c2d6f-2f1d-4e8c-9d1c-9a8f3e5b7c10";
 const envFor = (fetch) => ({
   COMPUTE_TENANT_ID: "symbiotyc",
   COMPUTE_PROJECT_ID: "compute",
-  AMPHETAMIN_ACCESS_AUD: ACCESS_AUD,
-  AMPHETAMIN_SERVICE_TOKEN_CLIENT_ID: SERVICE_CLIENT_ID,
+  ...accessEnv,
   RUNTIME_DB: new FakeD1(),
   GROUP: { fetch }
 });
 const rpc = (method, params = {}, id = 31) => new Request("https://amphetamin.example/mcp", {
   method: "POST",
-  headers: { "content-type": "application/json" },
+  headers: { "content-type": "application/json", ...accessHeaders },
   body: JSON.stringify({ jsonrpc: "2.0", id, method, params })
 });
 const decodePrincipal = request => {
