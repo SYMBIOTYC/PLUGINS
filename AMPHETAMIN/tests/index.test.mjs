@@ -6,6 +6,7 @@ import worker, { handleRequest, MAX_REQUEST_BYTES } from "../src/index.mjs";
 import { FakeD1 } from "./fake-d1.mjs";
 
 const access = accessContext;
+const SERVICE_CLIENT_ID = accessEnv.AMPHETAMIN_SERVICE_TOKEN_CLIENT_ID;
 const baseEnv = (overrides = {}) => ({
   COMPUTE_TENANT_ID: "symbiotyc",
   COMPUTE_PROJECT_ID: "compute",
@@ -85,7 +86,7 @@ test("rejects oversized request bodies before parsing", async () => {
   assert.equal((await handleRequest(request, baseEnv(), access)).status, 413);
 });
 test("acknowledges MCP notifications without a response body", async () => {
-  const request = new Request("https://amphetamin.example/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) });
+  const request = new Request("https://amphetamin.example/mcp", { method: "POST", headers: { "content-type": "application/json", ...accessHeaders }, body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) });
   const response = await handleRequest(request, baseEnv(), access);
   assert.equal(response.status, 202);
   assert.equal(await response.text(), "");
