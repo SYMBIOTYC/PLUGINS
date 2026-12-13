@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/SYMBIOTYC/PLUGINS/blob/main/contracts/webmcp-binding-v1.schema.json",
+  "title": "SYMBIOTYC WebMCP Document Binding v1",
+  "description": "Trusted host-side binding metadata for a discovered WebMCP tool. It contains no page instructions or authority claims and is invalidated on document lifecycle changes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "binding_id",
+    "tab_id",
+    "document_generation",
+    "origin",
+    "tool_name",
+    "input_schema_hash",
+    "discovered_at",
+    "expires_at"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "binding_id": {
+      "type": "string",
+      "minLength": 24,
+      "maxLength": 128,
+      "pattern": "^webmcp_binding_[A-Za-z0-9._:-]{6,112}$"
+    },
+    "tab_id": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 128,
+      "pattern": "^tab_[A-Za-z0-9._:-]{6,120}$"
+    },
+    "document_generation": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "origin": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://[^/?#]+$",
+      "maxLength": 255
+    },
+    "tool_name": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z][A-Za-z0-9_.:-]*$"
+    },
+    "input_schema_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{64}$"
+    },
+    "discovered_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

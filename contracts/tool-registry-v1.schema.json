@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/SYMBIOTYC/PLUGINS/blob/main/contracts/tool-registry-v1.schema.json",
+  "title": "SYMBIOTYC Tool Registry v1",
+  "description": "Trusted server-side registry shape. contract_only entries are documentation metadata and must never be dispatched.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "tools"],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "tools": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[a-z0-9][a-z0-9._-]+$" },
+      "additionalProperties": { "$ref": "#/$defs/tool" }
+    }
+  },
+  "$defs": {
+    "lifecycle": {
+      "type": "string",
+      "enum": ["discovered", "contract_only", "review_required", "approved", "configured", "verified", "suspended", "retired"]
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "invocations"],
+      "properties": {
+        "status": { "$ref": "#/$defs/lifecycle" },
+        "invocations": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^[a-z][a-z0-9._-]+$" },
+          "additionalProperties": { "$ref": "#/$defs/invocation" }
+        }
+      }
+    },
+    "invocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "side_effect", "required_scopes", "input_schema"],
+      "properties": {
+        "status": { "$ref": "#/$defs/lifecycle" },
+        "side_effect": { "type": "string", "enum": ["read", "compute", "write", "admin", "destructive"] },
+        "required_scopes": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
+        "input_schema": { "type": "object" }
+      }
+    }
+  }
+}
